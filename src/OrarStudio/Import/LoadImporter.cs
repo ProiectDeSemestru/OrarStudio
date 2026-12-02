@@ -724,6 +724,22 @@ public static partial class LoadImporter
         return r;
     }
 
+    /// <summary>
+    /// Grupă nouă după cod: specialitatea, ciclul și anul de studii se deduc din cod
+    /// (ex. IA2301 în anul universitar 2023-2024 → Informatica Aplicată, licență, anul 1).
+    /// </summary>
+    public static StudentGroup NewGroup(string code, string? academicYear)
+    {
+        var prefix = new string(code.TakeWhile(char.IsLetter).ToArray());
+        return new StudentGroup
+        {
+            Code = code,
+            Specialty = SpecialtyOf(prefix),
+            Cycle = prefix.StartsWith("SM", StringComparison.OrdinalIgnoreCase) ? "Master" : "Licență",
+            Year = YearFromCode(code, ParseAyStart(academicYear)),
+        };
+    }
+
     private static int ParseAyStart(string? ay)
     {
         var m = Regex.Match(ay ?? "", @"(20\d{2})");

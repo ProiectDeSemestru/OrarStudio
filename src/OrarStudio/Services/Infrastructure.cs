@@ -102,6 +102,8 @@ public sealed class AppSettings
     public string WebhookToken { get; set; } = "";
     public string BoardMode { get; set; } = "rooms";
     public bool OpenAfterExport { get; set; } = true;
+    /// <summary>Mărimea celulelor în vizualizarea „Toate …" a editorului (0 = mici, 1 = normale, 2 = mari).</summary>
+    public int EditorZoom { get; set; } = 1;
     public List<string> RecentFiles { get; set; } = new();
 
     public static AppSettings Load()

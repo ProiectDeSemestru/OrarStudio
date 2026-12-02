@@ -16,7 +16,7 @@ unei facultăți: **auditorii, discipline (obiecte), profesori, grupe și sarcin
 | **Auditorii, obiecte, profesori** | Pagini dedicate (listă + formular): auditorii cu categorie, capacitate, destinație (curs / seminar / laborator), dotări; discipline cu abreviere, culoare, evaluare; profesori cu titlu, departament și **doleanțe** (intervale indisponibile); grupe cu subgrupe. |
 | **Informații despre auditorii (unde se fac laboratoare, seminare/cursuri)** | Fiecare sală are bife „Cursuri / Seminare / Laboratoare”, capacitate, nr. de calculatoare, proiector, tablă. Verificarea conflictelor avertizează la sală nepotrivită sau prea mică; generatorul alege sala potrivită automat. |
 | **Fișiere-exemplu** | Importul citește direct fișierele departamentelor: `DI_sem_1/3/5_Date pentru orar_2023-2024.xlsx` și `Date orar f-tea Mat&Inf … .docx` (plus CSV). Previzualizare editabilă, avertismente (grupe noi/greșeli de tipar), detectarea doleanțelor din text („Miercuri 13:00–15:00…” → miercuri, perechea IV). Fișierele-exemplu servesc ca date de test pentru import și generator (`tests/OrarStudio.Tests/TestData`). |
-| **Redactor manual dar flexibil (datele se transferă în tabelul orar)** | Panoul „De plasat” cu activitățile din sarcina didactică → **trageți în grilă**. Celulele se colorează în timp real: verde = liber, galben = fără sală potrivită / doleanță, roșu = conflict. Lecțiile se mută (drag), se copiază (Ctrl + drag), se scot din orar (drag înapoi sau Del). Pe lângă o singură grupă / un profesor / un auditoriu, editorul arată și **toate grupele, toți profesorii sau toate auditoriile** într-o matrice (zi × pereche × coloane), cu antete fixe și aceleași interacțiuni. |
+| **Redactor manual dar flexibil (datele se transferă în tabelul orar)** | Editorul se deschide direct pe tabelul **Toate grupele** (zi × pereche × grupe), cu o **paletă** alături: sarcina didactică, discipline (**C** / **S** / **L**), profesori, auditorii — totul se **trage în tabel**. Disciplina trasă în celula grupei creează lecția (profesorul se ia din sarcina didactică, sala se alege automat; același curs la mai multe grupe în același interval devine curs comun); profesorul sau auditoriul tras peste o lecție i se atribuie. Celulele se colorează în timp real: verde = liber, galben = înlocuiește o lecție / doleanță / fără sală potrivită, roșu = conflict. Lecțiile se mută, se schimbă între ele (lecție peste lecție), trec la altă grupă (în coloana ei), se copiază (Ctrl), se scot din orar (în paletă sau Del). Grupele, disciplinele, profesorii și auditoriile noi se adaugă direct din editor. Se poate lucra și pe o singură grupă / un profesor / un auditoriu sau pe **toți profesorii / toate auditoriile**. |
 | **Orar flexibil, cu posibilitatea schimbării** | Săptămâni **pare / impare** („fracții”), **subgrupe** în paralel, cursuri pe **serii** (mai multe grupe), perechi și zile configurabile, blocarea lecțiilor, **Undo / Redo** (Ctrl+Z / Ctrl+Y, până la 80 de pași), salvare automată, generare automată (completare sau regenerare). |
 | **Export (PDF etc.)** | PDF (grupă / profesor / auditoriu / toate / orarul general A3, cu previzualizare), Excel (orar general + foaie pe grupă + liste), CSV, iCalendar (.ics) pentru telefon, JSON, site static. |
 | **Publicare pe website prin API** | Server **ASP.NET Core** integrat: API REST JSON (CORS deschis), site public al orarului (responsiv, încorporabil prin iframe), PDF/iCal la cerere, documentație la `/docs`; plus publicare „push” (POST JSON + token) către site-ul facultății. |
@@ -30,7 +30,7 @@ unei facultăți: **auditorii, discipline (obiecte), profesori, grupe și sarcin
 | | |
 |---|---|
 | ![Panou de control](docs/screenshots/panou-de-control.png) | ![Drag & drop](docs/screenshots/editor-drag-drop.png) |
-| Panoul de control | Drag & drop: verificarea intervalelor în timp real |
+| Panoul de control | Drag & drop: seminarul unei discipline tras în tabel, celulele verificate în timp real |
 | ![Orarul general](docs/screenshots/orar-general.png) | ![Dialog editare](docs/screenshots/dialog-editare.png) |
 | Orarul general (seriile unite pe coloane) | Editarea unei lecții (dublu-clic) |
 | ![Import](docs/screenshots/import-docx.png) | ![Export PDF](docs/screenshots/export-pdf.png) |
@@ -40,7 +40,7 @@ unei facultăți: **auditorii, discipline (obiecte), profesori, grupe și sarcin
 | ![Auditorii](docs/screenshots/auditorii.png) | ![Tema întunecată](docs/screenshots/tema-intunecata.png) |
 | Auditoriile și destinația lor | Tema întunecată |
 | ![Toate grupele](docs/screenshots/editor-toate-grupele.png) | ![Primii pași](docs/screenshots/primii-pasi.png) |
-| Editorul: toate grupele într-o singură matrice | Prima pornire: proiect gol și primii pași |
+| Toate grupele: profesorul tras peste lecții (verde = liber, roșu = are deja oră atunci) | Prima pornire: proiect gol și primii pași |
 
 ---
 
@@ -57,7 +57,7 @@ Necesar: **.NET SDK 10** (sau Visual Studio 2026 cu componenta *„.NET desktop 
 ```powershell
 dotnet build OrarStudio.slnx
 dotnet run --project src\OrarStudio
-dotnet test                                   # 32 de teste unitare
+dotnet test                                   # 57 de teste unitare
 dotnet publish src\OrarStudio -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o dist
 ```
 
@@ -71,7 +71,9 @@ pe o copie a proiectului, și testează API-ul.
 
 1. **Importă** sarcina didactică (`Ctrl+I`) — fișierele .xlsx/.docx ale departamentelor; verificați previzualizarea.
 2. Completați **auditoriile** (destinație, capacitate) și **doleanțele** profesorilor.
-3. **Generează** automat (`Ctrl+G`) sau plasați manual în **Editor orar**: trageți activitățile din stânga în grilă.
+3. **Generează** automat (`Ctrl+G`) sau plasați manual în **Editor orar**: trageți din paletă (activitățile sarcinii,
+   disciplinele C / S / L, profesorii) în tabelul tuturor grupelor. Fără sarcină didactică, orarul se face la fel, de la zero:
+   grupele se adaugă deasupra tabelului, disciplinele și profesorii — scriindu-le numele în paletă (`Enter`).
 4. Rezolvați eventualele conflicte (bara de stare → „lecții în conflict”, sau „Probleme” în panoul de control).
 5. **Exportă** (PDF/Excel/…) sau porniți **Web & API** pentru site și **Panoul informativ** (F11) pentru ecrane.
 
@@ -79,14 +81,18 @@ pe o copie a proiectului, și testează API-ul.
 
 | Acțiune | Efect |
 |---|---|
-| Trageți o activitate din „De plasat” în grilă | Creează lecția (sala potrivită se alege automat; 1 oră/săpt. → săptămâna impară/pară) |
-| Trageți o lecție | Mutare (dacă sala e ocupată, se propune alta) · **Ctrl** = copiere · în panoul din stânga = scoatere din orar |
+| Trageți **C**, **S** sau **L** al unei discipline (fila „Discipline”) în celula unei grupe | Lecție nouă: profesorul din sarcina didactică (sau din lecțiile disciplinei), sala potrivită aleasă automat. Peste o lecție existentă — o înlocuiește; dacă o subgrupă are deja laborator — lecția este pentru subgrupa liberă; cursul aceleiași discipline în același interval → curs comun (serie). În jumătatea „impar” / „par” a celulei → o dată la două săptămâni |
+| Trageți un profesor / un auditoriu (filele „Profesori” / „Auditorii”) peste o lecție | I se atribuie (profesorul — și lecțiilor identice încă fără profesor) |
+| Trageți o activitate din fila „Sarcina” în tabel | Creează lecția (sala potrivită se alege automat; 1 oră/săpt. → săptămâna impară/pară) |
+| Trageți o lecție | Mutare (dacă sala e ocupată, se propune alta) · peste altă lecție a grupei = **schimb de locuri** · în coloana altei grupe = trece la acea grupă · **Ctrl** = copiere · în paletă = scoatere din orar |
+| Scrieți în căutarea paletei + `Enter` | Disciplină / profesor / auditoriu nou, dacă nu există încă |
+| „Grupă nouă” deasupra tabelului (ex. `I2301, I2302`) + `Enter` | Coloane noi în tabel (anul și ciclul se deduc din cod) |
 | Dublu-clic pe lecție / pe celulă liberă | Editare / lecție nouă |
-| Dublu-clic pe o activitate | Plasare automată |
-| Clic dreapta pe lecție | Periodicitate, schimbare auditoriu, blocare, deschiderea orarului grupei/profesorului/sălii, ștergere |
+| Dublu-clic pe o activitate / pe un profesor sau auditoriu din paletă | Plasare automată / orarul lui |
+| Clic dreapta pe lecție | Tipul lecției, profesor, auditoriu, periodicitate, toată grupa sau o subgrupă, scoaterea grupei dintr-un curs comun, blocare, deschiderea orarului grupei/profesorului/sălii, ștergere |
 | Clic dreapta pe celulă (perspectiva Profesor) | Marchează intervalul ca indisponibil (doleanță) |
-| „Toate grupele” / „Toți profesorii” / „Toate auditoriile” (primul rând din selector) | Tot orarul într-o matrice. O lecție se mută în coloanele grupelor ei (sau ale profesorului ei); la auditorii, mutarea în altă coloană îi schimbă și sala. PDF-ul exportă toate orarele |
-| Dublu-clic pe antetul unei coloane (în „Toate …”) | Deschide orarul acelei grupe / acelui profesor / acelei săli |
+| „Toate grupele” (implicit) / „Toți profesorii” / „Toate auditoriile” | Tot orarul într-o matrice: filtru pe an și pe zi, mărimea celulelor (butoanele lupă, `Ctrl` + rotița, `Ctrl` +/−), `Shift` + rotița = derulare orizontală; la auditorii, mutarea în altă coloană schimbă sala. PDF-ul exportă toate orarele |
+| Clic / dublu-clic pe antetul unei coloane (în „Toate …”) | Paleta arată doar sarcina acelei grupe / acelui profesor / orarul doar al acelei coloane |
 | `Del` · `Enter` · `Esc` · `Ctrl+L` · `Alt+←↑→↓` · `PgUp/PgDn` | Ștergere · editare · deselectare · blocare · mutare cu tastatura · entitatea precedentă/următoare |
 
 Comenzi globale: `Ctrl+Z` / `Ctrl+Y` (anulare/refacere), `Ctrl+S` (salvare), `Ctrl+Shift+S` (salvare ca), `Ctrl+O` (deschidere),

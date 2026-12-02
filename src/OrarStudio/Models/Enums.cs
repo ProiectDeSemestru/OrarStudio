@@ -18,3 +18,6 @@ public enum IssueKind { TeacherConflict, GroupConflict, RoomConflict, RoomCapaci
 
 /// <summary>Perspectiva din care este afișat orarul în editor.</summary>
 public enum ScheduleViewMode { Group, Teacher, Room }
+
+/// <summary>Starea unei celule în timpul tragerii: verde (liber), galben (cu atenționare), roșu (conflict / imposibil).</summary>
+public enum DropState { None, Ok, Warn, Bad }

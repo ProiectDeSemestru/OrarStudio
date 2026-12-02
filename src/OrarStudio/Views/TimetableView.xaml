@@ -30,7 +30,11 @@
                                        MaxHeight="31" LineStackingStrategy="BlockLineHeight" LineHeight="15" TextTrimming="CharacterEllipsis"
                                        Foreground="{DynamicResource Brush.Text}"/>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="4,1,0,0">
-                                <TextBlock x:Name="LockIcon" Text="&#xE72E;" Style="{StaticResource Icon}" FontSize="10" Foreground="{DynamicResource Brush.TextMuted}" Visibility="Collapsed"/>
+                                <Border x:Name="TypeBadge" CornerRadius="4" Padding="4,0,4,1" Background="{DynamicResource Brush.Curs}" Visibility="Collapsed"
+                                        VerticalAlignment="Top">
+                                    <TextBlock Text="{Binding TypeShort}" FontSize="9.5" FontWeight="Bold" Foreground="White"/>
+                                </Border>
+                                <TextBlock x:Name="LockIcon" Text="&#xE72E;" Style="{StaticResource Icon}" FontSize="10" Margin="3,0,0,0" Foreground="{DynamicResource Brush.TextMuted}" Visibility="Collapsed"/>
                                 <TextBlock x:Name="IssueIcon" Text="&#xE783;" Style="{StaticResource Icon}" FontSize="11" Margin="3,0,0,0" Foreground="{DynamicResource Brush.Danger}" Visibility="Collapsed"/>
                             </StackPanel>
                         </Grid>
@@ -57,10 +61,12 @@
                 <DataTrigger Binding="{Binding Type}" Value="{x:Static m:LessonType.Seminar}">
                     <Setter TargetName="Card" Property="Background" Value="{DynamicResource Brush.SeminarSoft}"/>
                     <Setter TargetName="Strip" Property="Background" Value="{DynamicResource Brush.Seminar}"/>
+                    <Setter TargetName="TypeBadge" Property="Background" Value="{DynamicResource Brush.Seminar}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Type}" Value="{x:Static m:LessonType.Laborator}">
                     <Setter TargetName="Card" Property="Background" Value="{DynamicResource Brush.LabSoft}"/>
                     <Setter TargetName="Strip" Property="Background" Value="{DynamicResource Brush.Lab}"/>
+                    <Setter TargetName="TypeBadge" Property="Background" Value="{DynamicResource Brush.Lab}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding ColorBySubject}" Value="True">
                     <Setter TargetName="Strip" Property="Background" Value="{Binding SubjectColor, Converter={StaticResource HexToBrush}}"/>
@@ -72,7 +78,12 @@
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Mini}" Value="True">
                     <Setter TargetName="Chips" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="TypeBadge" Property="Visibility" Value="Visible"/>
                     <Setter TargetName="Line2" Property="FontSize" Value="10.5"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding WrapLine2}" Value="True">
+                    <Setter TargetName="Line2" Property="TextWrapping" Value="Wrap"/>
+                    <Setter TargetName="Line2" Property="MaxHeight" Value="28"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Locked}" Value="True">
                     <Setter TargetName="LockIcon" Property="Visibility" Value="Visible"/>
@@ -107,14 +118,15 @@
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    <Border Margin="1.5" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Brush.Border}"
-                            Visibility="{Binding Odd, Converter={StaticResource NullToVisInv}}">
+                    <!-- jumătățile libere primesc lecții trase peste ele (doar în săptămânile impare / pare) -->
+                    <Border Margin="1.5" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Brush.Border}" Background="Transparent"
+                            Tag="{x:Static m:WeekParity.Impara}" Visibility="{Binding Odd, Converter={StaticResource NullToVisInv}}">
                         <TextBlock Text="impar · liber" FontSize="10.5" Foreground="{DynamicResource Brush.TextMuted}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <ContentControl Focusable="False" IsTabStop="False" Content="{Binding Odd}" ContentTemplate="{StaticResource CardTemplate}"
                                       Visibility="{Binding Odd, Converter={StaticResource NullToVis}}"/>
-                    <Border Grid.Row="1" Margin="1.5" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Brush.Border}"
-                            Visibility="{Binding Even, Converter={StaticResource NullToVisInv}}">
+                    <Border Grid.Row="1" Margin="1.5" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Brush.Border}" Background="Transparent"
+                            Tag="{x:Static m:WeekParity.Para}" Visibility="{Binding Even, Converter={StaticResource NullToVisInv}}">
                         <TextBlock Text="par · liber" FontSize="10.5" Foreground="{DynamicResource Brush.TextMuted}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <ContentControl Focusable="False" IsTabStop="False" Grid.Row="1" Content="{Binding Even}" ContentTemplate="{StaticResource CardTemplate}"
@@ -168,15 +180,15 @@
                     <Setter TargetName="AddHint" Property="Visibility" Value="Visible"/>
                     <Setter TargetName="CellBorder" Property="BorderBrush" Value="{DynamicResource Brush.BorderStrong}"/>
                 </MultiDataTrigger>
-                <DataTrigger Binding="{Binding DropState}" Value="{x:Static vm:DropState.Ok}">
+                <DataTrigger Binding="{Binding DropState}" Value="{x:Static m:DropState.Ok}">
                     <Setter TargetName="CellBorder" Property="Background" Value="{DynamicResource Brush.DropOk}"/>
                     <Setter TargetName="CellBorder" Property="BorderBrush" Value="{DynamicResource Brush.Success}"/>
                 </DataTrigger>
-                <DataTrigger Binding="{Binding DropState}" Value="{x:Static vm:DropState.Warn}">
+                <DataTrigger Binding="{Binding DropState}" Value="{x:Static m:DropState.Warn}">
                     <Setter TargetName="CellBorder" Property="Background" Value="{DynamicResource Brush.DropWarn}"/>
                     <Setter TargetName="CellBorder" Property="BorderBrush" Value="{DynamicResource Brush.Warning}"/>
                 </DataTrigger>
-                <DataTrigger Binding="{Binding DropState}" Value="{x:Static vm:DropState.Bad}">
+                <DataTrigger Binding="{Binding DropState}" Value="{x:Static m:DropState.Bad}">
                     <Setter TargetName="CellBorder" Property="Background" Value="{DynamicResource Brush.DropBad}"/>
                     <Setter TargetName="CellBorder" Property="BorderBrush" Value="{DynamicResource Brush.Danger}"/>
                 </DataTrigger>
@@ -224,7 +236,7 @@
             <Border x:Name="Head" Background="{DynamicResource Brush.SurfaceAlt}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,1,1"
                     Padding="6,4" Cursor="Hand" Tag="{Binding}" ToolTip="{Binding Tooltip}" MouseLeftButtonDown="EntityHeader_MouseLeftButtonDown">
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Label}" FontWeight="Bold" FontSize="12.5" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
+                    <TextBlock x:Name="HeadLabel" Text="{Binding Label}" FontWeight="Bold" FontSize="12.5" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource Brush.Text}"/>
                     <TextBlock Text="{Binding Detail}" FontSize="10.5" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource Brush.TextMuted}"/>
@@ -234,6 +246,12 @@
                 <Trigger SourceName="Head" Property="IsMouseOver" Value="True">
                     <Setter TargetName="Head" Property="Background" Value="{DynamicResource Brush.AccentSoft}"/>
                 </Trigger>
+                <DataTrigger Binding="{Binding IsFocused}" Value="True">
+                    <Setter TargetName="Head" Property="Background" Value="{DynamicResource Brush.AccentSoft}"/>
+                    <Setter TargetName="Head" Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
+                    <Setter TargetName="Head" Property="BorderThickness" Value="0,0,1,3"/>
+                    <Setter TargetName="HeadLabel" Property="Foreground" Value="{DynamicResource Brush.Accent}"/>
+                </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
 
@@ -270,7 +288,132 @@
             <Setter Property="Grid.ColumnSpan" Value="{Binding ColSpan}"/>
         </Style>
 
-        <!-- ─────────── Activitate de plasat (panoul din stânga) ─────────── -->
+        <!-- ─────────── Paleta: elementele listelor (fără evidențierea selecției) ─────────── -->
+        <Style x:Key="PaletteItem" TargetType="ListBoxItem" BasedOn="{StaticResource ListItem}">
+            <Setter Property="Margin" Value="0,0,0,6"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <ContentPresenter/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PaletteRow" TargetType="Border">
+            <Setter Property="Padding" Value="10,7,7,7"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="ToolTipService.InitialShowDelay" Value="700"/>
+            <EventSetter Event="MouseLeftButtonDown" Handler="Palette_MouseLeftButtonDown"/>
+            <EventSetter Event="MouseMove" Handler="Palette_MouseMove"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- C / S / L: se trage tipul dorit al lecției -->
+        <Style x:Key="TypePill" TargetType="Border">
+            <Setter Property="Width" Value="27"/>
+            <Setter Property="Height" Value="27"/>
+            <Setter Property="CornerRadius" Value="7"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Margin" Value="3,0,0,0"/>
+            <Setter Property="Cursor" Value="SizeAll"/>
+            <Setter Property="ToolTipService.InitialShowDelay" Value="250"/>
+            <EventSetter Event="MouseLeftButtonDown" Handler="Palette_MouseLeftButtonDown"/>
+            <EventSetter Event="MouseMove" Handler="Palette_MouseMove"/>
+            <Style.Resources>
+                <Style TargetType="TextBlock">
+                    <Setter Property="FontWeight" Value="Bold"/>
+                    <Setter Property="FontSize" Value="12"/>
+                    <Setter Property="HorizontalAlignment" Value="Center"/>
+                    <Setter Property="VerticalAlignment" Value="Center"/>
+                </Style>
+            </Style.Resources>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="BorderThickness" Value="2"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <DataTemplate DataType="{x:Type vm:SubjectItemVM}">
+            <Border Style="{StaticResource PaletteRow}" Tag="{Binding Curs}" ToolTip="{Binding Tooltip}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Ellipse Width="10" Height="10" Fill="{Binding Color, Converter={StaticResource HexToBrush}}" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12.5" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource Brush.Text}"/>
+                        <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource Brush.TextMuted}" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                        <Border Style="{StaticResource TypePill}" Tag="{Binding Curs}" Background="{DynamicResource Brush.CursSoft}" BorderBrush="{DynamicResource Brush.Curs}"
+                                ToolTip="Curs — trageți în celula grupei">
+                            <TextBlock Text="C" Foreground="{DynamicResource Brush.Curs}"/>
+                        </Border>
+                        <Border Style="{StaticResource TypePill}" Tag="{Binding Seminar}" Background="{DynamicResource Brush.SeminarSoft}" BorderBrush="{DynamicResource Brush.Seminar}"
+                                ToolTip="Seminar — trageți în celula grupei">
+                            <TextBlock Text="S" Foreground="{DynamicResource Brush.Seminar}"/>
+                        </Border>
+                        <Border Style="{StaticResource TypePill}" Tag="{Binding Lab}" Background="{DynamicResource Brush.LabSoft}" BorderBrush="{DynamicResource Brush.Lab}"
+                                ToolTip="Laborator — trageți în celula grupei (sau a subgrupei)">
+                            <TextBlock Text="L" Foreground="{DynamicResource Brush.Lab}"/>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:TeacherItemVM}">
+            <Border Style="{StaticResource PaletteRow}" Tag="{Binding}" ToolTip="{Binding Tooltip}" Padding="8,6,8,6">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Width="30" Height="30" CornerRadius="15" Background="{DynamicResource Brush.AccentSoft}" Margin="0,0,9,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Initials}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Brush.AccentSoftText}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12.5" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.Text}"/>
+                        <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource Brush.TextMuted}" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:RoomItemVM}">
+            <Border Style="{StaticResource PaletteRow}" Tag="{Binding}" ToolTip="{Binding Tooltip}" Padding="8,6,8,6">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Width="30" Height="30" CornerRadius="8" Background="{DynamicResource Brush.Sunken}" Margin="0,0,9,0" VerticalAlignment="Center">
+                        <TextBlock Text="&#xE825;" Style="{StaticResource Icon}" FontSize="13" Foreground="{DynamicResource Brush.TextSecondary}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12.5" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.Text}"/>
+                        <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource Brush.TextMuted}" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- ─────────── Activitate din sarcina didactică (fila „Sarcina") ─────────── -->
         <DataTemplate DataType="{x:Type vm:ActivityItemVM}">
             <Border x:Name="Card" Padding="10,9" CornerRadius="10" Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}"
                     BorderThickness="1" Cursor="Hand" Tag="{Binding}" ToolTip="{Binding Tooltip}" ToolTipService.InitialShowDelay="700"
@@ -322,21 +465,67 @@
 
     <Grid x:Name="RootGrid" Margin="20,16,20,14" PreviewDragOver="Root_PreviewDragOver" DragOver="Root_DragOver" Background="Transparent">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="300"/>
+            <ColumnDefinition Width="312"/>
             <ColumnDefinition Width="16"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-        <!-- ═════════ Panoul „De plasat" ═════════ -->
+        <!-- ═════════ Paleta: sarcina didactică, discipline, profesori, auditorii — totul se trage în tabel ═════════ -->
         <Border x:Name="PendingPanel" Style="{StaticResource Card}" Padding="0" AllowDrop="True" DragOver="Pending_DragOver" Drop="Pending_Drop">
             <Grid>
                 <DockPanel>
-                    <StackPanel DockPanel.Dock="Top" Margin="16,14,16,8">
-                        <TextBlock Text="De plasat în orar" Style="{StaticResource Text.H3}"/>
-                        <TextBlock Text="{Binding PendingSummary}" Style="{StaticResource Text.Secondary}" Margin="0,2,0,10"/>
-                        <TextBox ui:Ui.Icon="&#xE721;" ui:Ui.Placeholder="Caută disciplină, grupă, profesor…"
-                                 Text="{Binding PendingSearch, UpdateSourceTrigger=PropertyChanged}"/>
-                        <CheckBox Content="Afișează și activitățile complete" IsChecked="{Binding ShowCompleted}" Margin="2,10,0,0" FontSize="12"/>
+                    <StackPanel DockPanel.Dock="Top" Margin="14,14,14,6">
+                        <TextBlock Text="Paletă" Style="{StaticResource Text.H3}"/>
+                        <ListBox Style="{StaticResource Segmented}" ItemsSource="{Binding PaletteTabs}" SelectedValuePath="Value" SelectedValue="{Binding Tab}"
+                                 Margin="0,8,0,10">
+                            <ListBox.Template>
+                                <ControlTemplate TargetType="ListBox">
+                                    <Border Background="{TemplateBinding Background}" CornerRadius="9" Padding="{TemplateBinding Padding}">
+                                        <ItemsPresenter/>
+                                    </Border>
+                                </ControlTemplate>
+                            </ListBox.Template>
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Rows="1"/>
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource SegmentedItem}">
+                                    <Setter Property="Padding" Value="4,5"/>
+                                    <Setter Property="FontSize" Value="12"/>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Label}"/>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBox x:Name="PaletteSearchBox" ui:Ui.Icon="&#xE721;" ui:Ui.Placeholder="{Binding SearchPlaceholder}"
+                                 Text="{Binding PaletteSearch, UpdateSourceTrigger=PropertyChanged}">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding QuickAddCommand}"/>
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <Button Style="{StaticResource Btn.Soft}" ui:Ui.Icon="&#xE710;" Content="{Binding QuickAddLabel}" Command="{Binding QuickAddCommand}"
+                                HorizontalAlignment="Stretch" Margin="0,8,0,0" ToolTip="Sau apăsați Enter în câmpul de căutare"
+                                Visibility="{Binding QuickAddLabel, Converter={StaticResource NullToVis}}"/>
+                        <TextBlock Text="{Binding PaletteHint}" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="2,8,0,0"/>
+                        <StackPanel Visibility="{Binding IsLoadTab, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding PendingSummary}" Style="{StaticResource Text.Secondary}" TextWrapping="Wrap" Margin="2,6,0,0"
+                                       Visibility="{Binding HasLoad, Converter={StaticResource BoolToVis}}"/>
+                            <Border Style="{StaticResource Chip}" Background="{DynamicResource Brush.AccentSoft}" HorizontalAlignment="Left" Margin="0,8,0,0" Padding="8,3"
+                                    Visibility="{Binding FocusLabel, Converter={StaticResource NullToVis}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="Doar " FontSize="12" Foreground="{DynamicResource Brush.AccentSoftText}"/>
+                                    <TextBlock Text="{Binding FocusLabel}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource Brush.AccentSoftText}"/>
+                                    <Button Style="{StaticResource Btn.Link}" Content="arată tot" Command="{Binding ClearFocusCommand}" FontSize="12" Margin="10,0,0,0"/>
+                                </StackPanel>
+                            </Border>
+                            <CheckBox Content="Afișează și activitățile complete" IsChecked="{Binding ShowCompleted}" Margin="2,8,0,0" FontSize="12"
+                                      Visibility="{Binding HasLoad, Converter={StaticResource BoolToVis}}"/>
+                        </StackPanel>
                     </StackPanel>
 
                     <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,0,0" Padding="16,10,16,12"
@@ -380,20 +569,38 @@
                         </StackPanel>
                     </Border>
 
-                    <ListBox ItemsSource="{Binding Pending}" Style="{StaticResource PlainList}" Padding="12,4,12,8">
-                        <ListBox.ItemContainerStyle>
-                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource ListItem}">
-                                <Setter Property="Margin" Value="0,0,0,8"/>
-                                <Setter Property="Template">
-                                    <Setter.Value>
-                                        <ControlTemplate TargetType="ListBoxItem">
-                                            <ContentPresenter/>
-                                        </ControlTemplate>
-                                    </Setter.Value>
-                                </Setter>
-                            </Style>
-                        </ListBox.ItemContainerStyle>
-                    </ListBox>
+                    <Grid>
+                        <ListBox ItemsSource="{Binding Pending}" Style="{StaticResource PlainList}" Padding="12,4,12,8"
+                                 Visibility="{Binding IsLoadTab, Converter={StaticResource BoolToVis}}">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource PaletteItem}">
+                                    <Setter Property="Margin" Value="0,0,0,8"/>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                        </ListBox>
+                        <ListBox ItemsSource="{Binding SubjectItems}" Style="{StaticResource PlainList}" Padding="12,4,12,8" ItemContainerStyle="{StaticResource PaletteItem}"
+                                 Visibility="{Binding IsSubjectsTab, Converter={StaticResource BoolToVis}}"/>
+                        <ListBox ItemsSource="{Binding TeacherItems}" Style="{StaticResource PlainList}" Padding="12,4,12,8" ItemContainerStyle="{StaticResource PaletteItem}"
+                                 Visibility="{Binding IsTeachersTab, Converter={StaticResource BoolToVis}}"/>
+                        <ListBox ItemsSource="{Binding RoomItems}" Style="{StaticResource PlainList}" Padding="12,4,12,8" ItemContainerStyle="{StaticResource PaletteItem}"
+                                 Visibility="{Binding IsRoomsTab, Converter={StaticResource BoolToVis}}"/>
+
+                        <TextBlock Text="{Binding PaletteEmpty}" Style="{StaticResource Text.Secondary}" TextWrapping="Wrap" TextAlignment="Center"
+                                   VerticalAlignment="Top" Margin="22,18,22,0" IsHitTestVisible="False"
+                                   Visibility="{Binding PaletteEmpty, Converter={StaticResource NullToVis}}"/>
+
+                        <!-- fără sarcină didactică: orarul se poate construi direct din discipline și profesori -->
+                        <StackPanel VerticalAlignment="Top" Margin="18,12,18,0" Visibility="{Binding ShowLoadEmpty, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Style="{StaticResource Text.Secondary}" TextWrapping="Wrap" LineHeight="19">
+                                Sarcina didactică nu este importată. Orarul se poate construi și direct:
+                                <LineBreak/>1. în fila <Bold>Discipline</Bold> trageți <Bold>C</Bold>, <Bold>S</Bold> sau <Bold>L</Bold> în celula grupei;
+                                <LineBreak/>2. în fila <Bold>Profesori</Bold> trageți profesorul peste lecție;
+                                <LineBreak/>3. auditoriul se alege singur (sau trageți-l din fila <Bold>Auditorii</Bold>).
+                            </TextBlock>
+                            <Button ui:Ui.Icon="&#xE8E5;" Content="Importă sarcina didactică" HorizontalAlignment="Left" Margin="0,14,0,0"
+                                    Command="{Binding DataContext.ImportCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                        </StackPanel>
+                    </Grid>
                 </DockPanel>
                 <!-- zonă de eliberare la tragerea unei lecții -->
                 <Border x:Name="RemoveZone" CornerRadius="14" Background="{DynamicResource Brush.DangerSoft}" BorderBrush="{DynamicResource Brush.Danger}"
@@ -410,6 +617,7 @@
         <!-- ═════════ Grila orarului ═════════ -->
         <Grid Grid.Column="2">
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
@@ -466,7 +674,32 @@
                 </StackPanel>
             </Grid>
 
-            <Border Grid.Row="1" Style="{StaticResource Card}" Padding="10,10,6,6"
+            <!-- ═════════ Tabelul „Toate …": anii, ziua, mărimea celulelor, grupă nouă ═════════ -->
+            <DockPanel Grid.Row="1" Margin="0,0,0,10" LastChildFill="False" Visibility="{Binding IsMatrix, Converter={StaticResource BoolToVis}}">
+                <ComboBox DockPanel.Dock="Left" Width="140" ItemsSource="{Binding MatrixYears}" SelectedItem="{Binding MatrixYear}" DisplayMemberPath="Label"
+                          Margin="0,0,8,0" VerticalAlignment="Center" ToolTip="Doar grupele unui an de studii"
+                          Visibility="{Binding ShowYearFilter, Converter={StaticResource BoolToVis}}"/>
+                <ComboBox DockPanel.Dock="Left" Width="140" ItemsSource="{Binding MatrixDays}" SelectedItem="{Binding MatrixDay}" DisplayMemberPath="Label"
+                          VerticalAlignment="Center" ToolTip="Toată săptămâna sau o singură zi (tabel mai scurt)"/>
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                    <Button Style="{StaticResource Btn.Icon}" ui:Ui.Icon="&#xE71F;" Command="{Binding ZoomOutCommand}" ToolTip="Celule mai mici (Ctrl + rotița mouse-ului)"/>
+                    <TextBlock Text="{Binding ZoomLabel}" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="2,0" MinWidth="86" TextAlignment="Center"/>
+                    <Button Style="{StaticResource Btn.Icon}" ui:Ui.Icon="&#xE8A3;" Command="{Binding ZoomInCommand}" ToolTip="Celule mai mari (Ctrl + rotița mouse-ului)"/>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
+                            Visibility="{Binding CanAddGroup, Converter={StaticResource BoolToVis}}">
+                    <TextBox Width="210" ui:Ui.Icon="&#xE902;" ui:Ui.Placeholder="Grupă nouă (ex. I2301, I2302)" Text="{Binding NewGroupCode, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Scrieți codul (sau mai multe, separate prin virgulă) și apăsați Enter — apare o coloană nouă în tabel">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Enter" Command="{Binding AddGroupCommand}"/>
+                        </TextBox.InputBindings>
+                    </TextBox>
+                    <Button Style="{StaticResource Btn.Soft}" ui:Ui.Icon="&#xE710;" Content="Grupă" Command="{Binding AddGroupCommand}" Margin="6,0,0,0"
+                            ToolTip="Adaugă grupa (o coloană nouă în tabel)"/>
+                </StackPanel>
+            </DockPanel>
+
+            <Border Grid.Row="2" Style="{StaticResource Card}" Padding="10,10,6,6"
                     Visibility="{Binding IsMatrix, Converter={StaticResource BoolToVisInv}}">
                 <ScrollViewer x:Name="GridScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Focusable="False">
                     <ItemsControl ItemsSource="{Binding GridItems}" Focusable="False" HorizontalAlignment="Left"
@@ -493,7 +726,7 @@
             </Border>
 
             <!-- ═════════ „Toate grupele / profesorii / auditoriile": rânduri = zi × pereche, coloane = entități ═════════ -->
-            <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0" ClipToBounds="True"
+            <Border Grid.Row="2" Style="{StaticResource Card}" Padding="0" ClipToBounds="True"
                     Visibility="{Binding IsMatrix, Converter={StaticResource BoolToVis}}">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -530,7 +763,7 @@
                         </ItemsControl>
                     </ScrollViewer>
                     <ScrollViewer x:Name="MatrixBodyScroll" Grid.Row="1" Grid.Column="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
-                                  ScrollChanged="MatrixBody_ScrollChanged" Focusable="False">
+                                  ScrollChanged="MatrixBody_ScrollChanged" PreviewMouseWheel="MatrixBody_PreviewMouseWheel" Focusable="False">
                         <ItemsControl ItemsSource="{Binding MatrixCellItems}" Focusable="False" HorizontalAlignment="Left" VerticalAlignment="Top"
                                       ItemContainerStyle="{StaticResource MatrixItem}">
                             <ItemsControl.ItemsPanel>
@@ -540,11 +773,32 @@
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
                     </ScrollViewer>
+
+                    <!-- tabel fără coloane: ce trebuie făcut -->
+                    <Border Grid.Row="1" Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" Padding="22,16" CornerRadius="12"
+                            Background="{DynamicResource Brush.AccentSoft}" MaxWidth="620"
+                            Visibility="{Binding MatrixEmptyText, Converter={StaticResource NullToVis}}">
+                        <StackPanel>
+                            <TextBlock Text="&#xE8F4;" Style="{StaticResource Icon}" FontSize="22" Foreground="{DynamicResource Brush.Accent}" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{Binding MatrixEmptyText}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,10,0,0" FontSize="13"
+                                       LineHeight="20" Foreground="{DynamicResource Brush.AccentSoftText}"/>
+                        </StackPanel>
+                    </Border>
                 </Grid>
             </Border>
 
-            <DockPanel Grid.Row="2" Margin="4,10,4,0">
+            <DockPanel Grid.Row="3" Margin="4,10,4,0">
+                <!-- în timpul tragerii legenda face loc explicației (ce se va întâmpla la eliberare) -->
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsDragging}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
                     <Border Width="12" Height="12" CornerRadius="3" Background="{DynamicResource Brush.Curs}" Margin="0,0,6,0"/>
                     <TextBlock Text="Curs" Style="{StaticResource Text.Muted}" Margin="0,0,14,0"/>
                     <Border Width="12" Height="12" CornerRadius="3" Background="{DynamicResource Brush.Seminar}" Margin="0,0,6,0"/>
@@ -552,13 +806,14 @@
                     <Border Width="12" Height="12" CornerRadius="3" Background="{DynamicResource Brush.Lab}" Margin="0,0,6,0"/>
                     <TextBlock Text="Laborator" Style="{StaticResource Text.Muted}" Margin="0,0,14,0"/>
                     <Border Width="12" Height="12" CornerRadius="3" Background="{DynamicResource Brush.Hatch}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" Margin="0,0,6,0"/>
-                    <TextBlock Text="Indisponibil (doleanțe)" Style="{StaticResource Text.Muted}" Margin="0,0,14,0"/>
-                    <TextBlock Text="i / p = săptămâni impare / pare" Style="{StaticResource Text.Muted}"/>
+                    <TextBlock Text="Indisponibil" Style="{StaticResource Text.Muted}" Margin="0,0,14,0"/>
+                    <TextBlock Text="i / p = săpt. impare / pare" Style="{StaticResource Text.Muted}"/>
                 </StackPanel>
-                <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="16,0,0,0">
+                <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="16,0,0,0"
+                           ToolTip="Trageți din paletă în tabel: disciplina (C / S / L) în celula grupei, profesorul sau auditoriul peste lecție.&#x0a;Lecție peste lecție = schimb de locuri · Ctrl la eliberare = copiere · în paletă = scoatere din orar.&#x0a;Del = ștergere · dublu-clic = editare · clic dreapta = meniu (tip, profesor, auditoriu, subgrupă).">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
-                            <Setter Property="Text" Value="Dublu-clic: editare / lecție nouă · trageți pentru a muta · clic dreapta: meniu · Del: ștergere · Alt+săgeți: mutare"/>
+                            <Setter Property="Text" Value="Trageți din paletă în tabel · clic dreapta pe lecție = meniu"/>
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsDragging}" Value="True">
                                     <Setter Property="Text" Value="{Binding DragHint}"/>

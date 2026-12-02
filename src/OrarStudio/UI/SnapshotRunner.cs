@@ -104,6 +104,108 @@ public static class SnapshotRunner
                 main.Timetable.EndDrag();
             }
 
+            // proiect gol: orarul se construiește direct în tabel — grupe, auditorii, profesor, disciplină, apoi tragere
+            if (store.Data.Groups.Count == 0)
+            {
+                main.Navigate(main.Timetable, new TimetableTarget(ScheduleViewMode.Group, "*"));
+                await Idle(800);
+                var z = main.Timetable;
+                z.NewGroupCode = "I2301, I2302";
+                z.AddGroupCommand.Execute(null);
+                z.Tab = PaletteTab.Rooms;
+                foreach (var name in new[] { "Amf. 101", "305", "Lab 401" })
+                {
+                    z.PaletteSearch = name;
+                    z.QuickAddCommand.Execute(null);
+                }
+                z.Tab = PaletteTab.Teachers;
+                z.PaletteSearch = "A. Ionescu, conf. univ.";
+                z.QuickAddCommand.Execute(null);
+                z.Tab = PaletteTab.Subjects;
+                z.PaletteSearch = "Programarea calculatoarelor";
+                z.QuickAddCommand.Execute(null);
+                z.PaletteSearch = "";
+                await Idle(500);
+
+                CellVM? At(string code, int day, int slot) => z.MatrixCellItems.OfType<CellVM>()
+                    .FirstOrDefault(c => c.Day == day && c.Slot == slot && c.Entity is StudentGroup g && g.Code == code);
+                var subj = z.SubjectItems.FirstOrDefault();
+                if (subj != null && At("I2301", 0, 1) != null)
+                {
+                    z.Drop(subj.Curs, At("I2301", 0, 1)!, false);
+                    z.Drop(subj.Curs, At("I2302", 0, 1)!, false);     // același interval → curs comun
+                    z.Drop(subj.Lab, At("I2301", 0, 2)!, false);
+                    z.Drop(subj.Seminar, At("I2302", 0, 2)!, false);
+                    var course = store.Data.Lessons.FirstOrDefault(l => l.Type == LessonType.Curs);
+                    z.Tab = PaletteTab.Teachers;
+                    var prof = z.TeacherItems.FirstOrDefault();
+                    if (course != null && prof != null) z.Drop(prof, At("I2301", 0, 1)!, false, course.Id);
+                }
+                await Idle(900);
+                Capture(win, Path.Combine(dir, $"{i++:00}-editor-de-la-zero.png"));
+                report.AppendLine($"de la zero: {store.Data.Groups.Count} grupe, {store.Data.Lessons.Count} lecții, conflicte: {store.Report.Errors} — " +
+                                  string.Join("; ", store.Data.Lessons.Select(l =>
+                                      $"{Ro.TypeShort(l.Type)} {Audience.Format(l.Groups)} {Ro.Day(l.Day)} {l.Slot} prof. {store.Lk.TeacherName(l.TeacherId)} aud. {store.Lk.RoomName(l.RoomId)}")));
+            }
+
+            // editorul simplu: „Toate grupele" + paleta (disciplina C/S/L, profesorul) trase în tabel; modificarea se anulează
+            main.Navigate(main.Timetable, new TimetableTarget(ScheduleViewMode.Group, "*"));
+            await Idle(1200);
+            var tt = main.Timetable;
+            tt.Tab = PaletteTab.Subjects;
+            await Idle(500);
+            Capture(win, Path.Combine(dir, $"{i++:00}-editor-discipline.png"));
+            var subjectItem = tt.SubjectItems.FirstOrDefault();
+            if (subjectItem != null)
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                tt.BeginDrag(subjectItem.Seminar);
+                report.AppendLine($"editor: colorarea a {tt.MatrixCellItems.OfType<CellVM>().Count()} celule la începutul tragerii: {watch.ElapsedMilliseconds} ms");
+                var free =tt.MatrixCellItems.OfType<CellVM>().FirstOrDefault(c => !c.HasLessons && c.DropState == DropState.Ok);
+                if (free != null) tt.HoverCell(free);
+                await Idle(600);
+                Capture(win, Path.Combine(dir, $"{i++:00}-editor-drag-disciplina.png"));
+                tt.EndDrag();
+                if (free != null)
+                {
+                    int before = store.Data.Lessons.Count;
+                    tt.Drop(subjectItem.Seminar, free, false);
+                    await Idle(900);
+                    Capture(win, Path.Combine(dir, $"{i++:00}-editor-lectie-noua.png"));
+                    var added = store.Data.Lessons.LastOrDefault();
+                    report.AppendLine($"editor: „{subjectItem.Name}” (seminar) → {Ro.Day(free.Day)}, perechea {free.Slot}: lecții {before} → {store.Data.Lessons.Count}, " +
+                                      $"profesor: {store.Lk.TeacherName(added?.TeacherId)}, auditoriu: {store.Lk.RoomName(added?.RoomId)}");
+                    store.Undo();
+                    await Idle(500);
+                }
+            }
+            tt.Tab = PaletteTab.Teachers;
+            await Idle(400);
+            var teacherItem = tt.TeacherItems.FirstOrDefault();
+            if (teacherItem != null)
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                tt.BeginDrag(teacherItem);
+                report.AppendLine($"editor: colorarea pentru profesor: {watch.ElapsedMilliseconds} ms");
+                await Idle(600);
+                Capture(win, Path.Combine(dir, $"{i++:00}-editor-drag-profesor.png"));
+                tt.EndDrag();
+            }
+            var header = tt.MatrixHeaderItems.OfType<EntityHeaderVM>().FirstOrDefault();
+            if (header != null && tt.HasLoad)
+            {
+                tt.ToggleFocus(header);
+                await Idle(600);
+                Capture(win, Path.Combine(dir, $"{i++:00}-editor-sarcina-grupei.png"));
+                tt.ClearFocusCommand.Execute(null);
+            }
+            int zoom = tt.Zoom;
+            tt.Zoom = 2;
+            await Idle(900);
+            Capture(win, Path.Combine(dir, $"{i++:00}-editor-celule-mari.png"));
+            tt.Zoom = zoom;
+            await Idle(400);
+
             // import (previzualizare): fișierul dat cu --import
             if (importSample != null && File.Exists(importSample))
             {

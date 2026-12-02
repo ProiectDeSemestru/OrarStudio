@@ -109,16 +109,41 @@ public static class Dialogs
 /// <summary>Adorner care afișează o „fantomă" a elementului tras cu mouse-ul (drag &amp; drop).</summary>
 public sealed class DragAdorner : Adorner
 {
-    private readonly VisualBrush _brush;
+    private readonly VisualBrush? _brush;
+    private readonly FormattedText? _text;
+    private readonly Brush? _accent;
+    private readonly Brush? _background;
     private readonly Size _size;
     private readonly Point _grab;
     private Point _position;
 
+    /// <summary>„Fantoma" elementului tras: o copie semitransparentă a lui.</summary>
     public DragAdorner(UIElement adornedElement, FrameworkElement source, Point grabOffset) : base(adornedElement)
     {
         _brush = new VisualBrush(source) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top };
         _size = new Size(Math.Max(1, source.ActualWidth), Math.Max(1, source.ActualHeight));
         _grab = grabOffset;
+        IsHitTestVisible = false;
+    }
+
+    /// <summary>„Fantoma" unui element din paletă: o etichetă cu banda colorată (ex. „Analiza matematică · Seminar").</summary>
+    public DragAdorner(UIElement adornedElement, string text, Brush accent) : base(adornedElement)
+    {
+        var app = Application.Current;
+        var family = app?.TryFindResource("Font.UI") as FontFamily ?? new FontFamily("Segoe UI");
+        var foreground = app?.TryFindResource("Brush.Text") as Brush ?? Brushes.Black;
+        _background = app?.TryFindResource("Brush.Surface") as Brush ?? Brushes.White;
+        _accent = accent;
+        _text = new FormattedText(text, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+            new Typeface(family, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), 12.5, foreground,
+            VisualTreeHelper.GetDpi(adornedElement).PixelsPerDip)
+        {
+            MaxTextWidth = 320,
+            MaxLineCount = 1,
+            Trimming = TextTrimming.CharacterEllipsis,
+        };
+        _size = new Size(Math.Min(320, _text.Width) + 32, _text.Height + 16);
+        _grab = new Point(18, _size.Height / 2);
         IsHitTestVisible = false;
     }
 
@@ -131,6 +156,15 @@ public sealed class DragAdorner : Adorner
     protected override void OnRender(DrawingContext dc)
     {
         var rect = new Rect(new Point(_position.X - _grab.X, _position.Y - _grab.Y), _size);
+        if (_text != null)
+        {
+            dc.PushOpacity(0.96);
+            dc.DrawRoundedRectangle(_background, new Pen(_accent, 1.5), rect, 9, 9);
+            dc.DrawRoundedRectangle(_accent, null, new Rect(rect.X + 6, rect.Y + 6, 4, rect.Height - 12), 2, 2);
+            dc.DrawText(_text, new Point(rect.X + 18, rect.Y + 8));
+            dc.Pop();
+            return;
+        }
         dc.PushOpacity(0.85);
         dc.DrawRoundedRectangle(_brush, new Pen(new SolidColorBrush(Color.FromArgb(120, 79, 70, 229)), 1.5), rect, 8, 8);
         dc.Pop();

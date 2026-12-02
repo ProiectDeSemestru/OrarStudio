@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -6,8 +7,6 @@ using OrarStudio.UI;
 using OrarStudio.Views;
 
 namespace OrarStudio.ViewModels;
-
-public enum DropState { None, Ok, Warn, Bad }
 
 /// <summary>Țintă de navigare către editor (din panou, orarul general etc.).</summary>
 public sealed record TimetableTarget(ScheduleViewMode Mode, string Key, Guid? LessonId = null);
@@ -23,12 +22,14 @@ public abstract class GridItemVM : ObservableObject
 public sealed class CornerVM : GridItemVM { }
 
 /// <summary>Antetul unei coloane în vizualizarea „Toate …": o grupă, un profesor sau un auditoriu.</summary>
-public sealed class EntityHeaderVM : GridItemVM
+public sealed partial class EntityHeaderVM : GridItemVM
 {
     public string Key { get; init; } = "";
     public string Label { get; init; } = "";
     public string Detail { get; init; } = "";
     public string Tooltip { get; init; } = "";
+    /// <summary>Coloana aleasă cu un clic (paleta arată sarcina didactică doar pentru ea).</summary>
+    [ObservableProperty] private bool _isFocused;
 }
 
 /// <summary>Eticheta (verticală) a zilei în vizualizarea „Toate …".</summary>
@@ -135,8 +136,14 @@ public sealed partial class LessonCardVM : ObservableObject
     public bool HasError => Severity == IssueSeverity.Error;
     public bool HasWarning => Severity == IssueSeverity.Warning;
     public bool ColorBySubject { get; init; }
-    /// <summary>Cartonaș mic (vizualizarea „Toate …"): titlu scurt + un rând, fără etichete.</summary>
+    /// <summary>Cartonaș mic (vizualizarea „Toate …"): titlu + un rând, fără etichete.</summary>
     public bool Mini { get; init; }
+    /// <summary>Litera tipului (C / S / L), afișată pe cartonașele mici.</summary>
+    public string TypeShort => Ro.TypeShort(Type);
+    /// <summary>Al doilea rând al cartonașului mic poate ocupa două linii (celule normale și mari).</summary>
+    public bool WrapLine2 { get; init; }
+    /// <summary>Coloana (grupa / profesorul / auditoriul) în care este afișat cartonașul.</summary>
+    public object? Owner { get; init; }
 
     [ObservableProperty] private bool _isSelected;
     [ObservableProperty] private bool _compact;
@@ -183,7 +190,6 @@ public sealed partial class TimetableViewModel : PageViewModel
     private Guid? _selectedId;
 
     private const string AllKey = "*";
-    private const int MatrixColWidth = 156, MatrixRowHeight = 72;
 
     public override string Title => "Editor orar";
     public override string Icon => "";
@@ -235,7 +241,6 @@ public sealed partial class TimetableViewModel : PageViewModel
     [ObservableProperty] private double _gridMinWidth = 840;
 
     public ObservableCollection<ActivityItemVM> Pending { get; } = new();
-    [ObservableProperty] private string _pendingSearch = "";
     [ObservableProperty] private bool _showCompleted;
     [ObservableProperty] private string _pendingSummary = "";
 
@@ -250,6 +255,7 @@ public sealed partial class TimetableViewModel : PageViewModel
     partial void OnModeChanged(ScheduleViewMode value)
     {
         if (_suppress) return;
+        FocusKey = null;
         LoadEntities(null);
     }
 
@@ -261,7 +267,6 @@ public sealed partial class TimetableViewModel : PageViewModel
         OnPropertyChanged(nameof(Subtitle));
     }
 
-    partial void OnPendingSearchChanged(string value) => BuildPending();
     partial void OnShowCompletedChanged(bool value) => BuildPending();
 
     public override void Refresh() => LoadEntities(SelectedEntity?.Key);
@@ -306,20 +311,18 @@ public sealed partial class TimetableViewModel : PageViewModel
                 break;
         }
         int count = Entities.Count;
-        if (count > 0)
+        var (label, detail) = Mode switch
         {
-            var (label, detail) = Mode switch
-            {
-                ScheduleViewMode.Group => ("Toate grupele", Ro.Count(count, "grupă", "grupe")),
-                ScheduleViewMode.Teacher => ("Toți profesorii", Ro.Count(count, "profesor", "profesori")),
-                _ => ("Toate auditoriile", Ro.Count(count, "auditoriu", "auditorii")),
-            };
-            Entities.Insert(0, new EntityOption { Key = AllKey, Label = label, Detail = detail, IsAll = true });
-        }
-        SelectedEntity = Entities.FirstOrDefault(e => e.Key == keepKey)
-                         ?? Entities.FirstOrDefault(e => !e.IsAll)
-                         ?? Entities.FirstOrDefault();
+            ScheduleViewMode.Group => ("Toate grupele", count == 0 ? "nicio grupă" : Ro.Count(count, "grupă", "grupe")),
+            ScheduleViewMode.Teacher => ("Toți profesorii", count == 0 ? "niciun profesor" : Ro.Count(count, "profesor", "profesori")),
+            _ => ("Toate auditoriile", count == 0 ? "niciun auditoriu" : Ro.Count(count, "auditoriu", "auditorii")),
+        };
+        Entities.Insert(0, new EntityOption { Key = AllKey, Label = label, Detail = detail, IsAll = true });
+        // implicit — tot tabelul („Toate grupele"), în care orarul se construiește prin tragere
+        SelectedEntity = Entities.FirstOrDefault(e => e.Key == keepKey) ?? Entities[0];
+        BuildFilters();
         _suppress = false;
+        ChooseTab();
         BuildContent();
         OnPropertyChanged(nameof(Subtitle));
     }
@@ -338,31 +341,29 @@ public sealed partial class TimetableViewModel : PageViewModel
             FillCells();
         }
         BuildPending();
+        BuildPalette();
         BuildIssues();
+        OnPropertyChanged(nameof(CanAddGroup));
     }
 
     /// <summary>Deschide o singură grupă / un profesor / un auditoriu (dublu-clic pe antetul coloanei).</summary>
     public void OpenEntity(string key)
     {
         var option = Entities.FirstOrDefault(e => e.Key == key);
-        if (option != null) SelectedEntity = option;
+        if (option == null) return;
+        FocusKey = null;
+        SelectedEntity = option;
     }
-
-    private static bool Concerns(Lesson l, object? entity) => entity switch
-    {
-        StudentGroup g => Audience.Concerns(l.Groups, g.Code),
-        Teacher t => l.TeacherId == t.Id,
-        Room r => l.RoomId == r.Id,
-        _ => false,
-    };
 
     private void EnsureMatrix()
     {
         var d = Store.Data;
-        int days = TimetableBuilder.Days(d);
         var slots = d.Settings.TimeSlots.OrderBy(x => x.Number).ToList();
-        var columns = Entities.Where(e => !e.IsAll).ToList();
-        var key = $"{Mode}|{days}|{string.Join(",", slots.Select(x => $"{x.Number}:{x.Start}-{x.End}"))}|" +
+        var columns = VisibleColumns();
+        var dayList = VisibleDays();
+        int zoom = Math.Clamp(Zoom, 0, ColWidths.Length - 1);
+        MatrixEmptyText = columns.Count > 0 ? "" : EmptyMatrixText();
+        var key = $"{Mode}|{zoom}|{string.Join(",", dayList)}|{string.Join(",", slots.Select(x => $"{x.Number}:{x.Start}-{x.End}"))}|" +
                   string.Join(",", columns.Select(c => $"{c.Key}={c.Label}={c.Detail}"));
         if (key == _matrixKey) return;
         _matrixKey = key;
@@ -373,8 +374,8 @@ public sealed partial class TimetableViewModel : PageViewModel
             var c = columns[i];
             headers.Add(new EntityHeaderVM
             {
-                Row = 0, Col = i, Key = c.Key, Label = c.Label, Detail = c.Detail,
-                Tooltip = $"{c.Label} — {c.Detail}\nDublu-clic: deschide doar această coloană",
+                Row = 0, Col = i, Key = c.Key, Label = c.Label, Detail = c.Detail, IsFocused = c.Key == FocusKey,
+                Tooltip = $"{c.Label} — {c.Detail}\nClic: paleta arată sarcina didactică doar pentru această coloană\nDublu-clic: deschide doar această coloană",
             });
         }
 
@@ -383,7 +384,7 @@ public sealed partial class TimetableViewModel : PageViewModel
         var cells = new List<GridItemVM>();
         _matrixCells.Clear();
         int row = 0;
-        for (int day = 0; day < days; day++)
+        foreach (int day in dayList)
         {
             left.Add(new MatrixDayVM { Row = row, Col = 0, RowSpan = slots.Count, Name = Ro.Day(day).ToUpperInvariant(), IsToday = day == today });
             for (int si = 0; si < slots.Count; si++)
@@ -400,8 +401,8 @@ public sealed partial class TimetableViewModel : PageViewModel
             }
         }
 
-        MatrixColumnSpec = string.Join(" ", Enumerable.Repeat(MatrixColWidth.ToString(System.Globalization.CultureInfo.InvariantCulture), columns.Count));
-        MatrixRowSpec = string.Join(" ", Enumerable.Repeat(MatrixRowHeight.ToString(System.Globalization.CultureInfo.InvariantCulture), row));
+        MatrixColumnSpec = string.Join(" ", Enumerable.Repeat(ColWidths[zoom].ToString(CultureInfo.InvariantCulture), columns.Count));
+        MatrixRowSpec = string.Join(" ", Enumerable.Repeat(RowHeights[zoom].ToString(CultureInfo.InvariantCulture), row));
         MatrixHeaderItems = headers;
         MatrixLeftItems = left;
         MatrixCellItems = cells;
@@ -414,15 +415,16 @@ public sealed partial class TimetableViewModel : PageViewModel
         foreach (var cell in _matrixCells)
         {
             var cards = byCell.TryGetValue((cell.Day, cell.Slot), out var here)
-                ? here.Where(l => Concerns(l, cell.Entity)).Select(l => MakeCard(l, cell.Entity, mini: true)).ToList()
+                ? here.Where(l => DropPlanner.Concerns(l, cell.Entity)).Select(l => MakeCard(l, cell.Entity, mini: true)).ToList()
                 : new List<LessonCardVM>();
             cell.SetLessons(cards);
             cell.IsUnavailable = cell.Entity is Teacher t && t.IsUnavailable(cell.Day, cell.Slot);
         }
 
-        int hours = d.Lessons.Sum(l => l.Hours);
-        int errors = Store.Report.ConflictingLessons;
-        Summary = $"{Ro.Count(d.Lessons.Count, "lecție", "lecții")} · {hours} ore/săpt." +
+        var lessons = EntityLessons();
+        int hours = lessons.Sum(l => l.Hours);
+        int errors = lessons.Count(l => Store.Report.SeverityOf(l.Id) == IssueSeverity.Error);
+        Summary = $"{Ro.Count(lessons.Count, "lecție", "lecții")} · {hours} ore/săpt." +
                   (errors > 0 ? $" · {Ro.Count(errors, "lecție", "lecții")} în conflict" : " · fără conflicte");
 
         SelectedLesson = null;
@@ -466,7 +468,12 @@ public sealed partial class TimetableViewModel : PageViewModel
     private List<Lesson> EntityLessons()
     {
         var d = Store.Data;
-        if (IsAll) return d.Lessons.ToList();
+        if (IsAll)
+        {
+            if (!YearFilterActive) return d.Lessons.ToList();
+            var codes = VisibleColumns().Select(c => c.Key).ToList();
+            return d.Lessons.Where(l => codes.Any(c => Audience.Concerns(l.Groups, c))).ToList();
+        }
         return SelectedEntity?.Model switch
         {
             StudentGroup g => d.Lessons.Where(l => Audience.Concerns(l.Groups, g.Code)).ToList(),
@@ -544,23 +551,25 @@ public sealed partial class TimetableViewModel : PageViewModel
         if (!string.IsNullOrWhiteSpace(l.Note)) tip.Append("Notă: ").AppendLine(l.Note);
         if (l.Locked) tip.AppendLine("🔒 Blocată (nu este modificată de generatorul automat)");
         foreach (var i in issues) tip.Append(i.Severity == IssueSeverity.Error ? "⛔ " : "⚠ ").AppendLine(i.Message);
-        tip.Append("Dublu-clic: editare · trageți pentru a muta (Ctrl = copiere) · clic dreapta: meniu");
+        tip.Append("Dublu-clic: editare · trageți: mutare (peste altă lecție — schimb, Ctrl — copiere) · clic dreapta: meniu");
 
         if (mini)
         {
             var parts = entity switch
             {
-                StudentGroup => new[] { room?.Name ?? "fără sală", badge, teacher?.Name ?? "" },
-                Teacher => new[] { room?.Name ?? "fără sală", Audience.Format(l.Groups) },
-                _ => new[] { Audience.Format(l.Groups), teacher?.Name ?? "" },
+                StudentGroup => new[] { teacher?.Name ?? "fără profesor", room?.Name ?? "fără sală", badge },
+                Teacher => new[] { Audience.Format(l.Groups), room?.Name ?? "fără sală" },
+                _ => new[] { Audience.Format(l.Groups), teacher?.Name ?? "fără profesor" },
             };
             line2 = string.Join(" · ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
         }
 
         return new LessonCardVM(l)
         {
-            Title = mini ? $"{subject?.Short ?? "?"} ({Ro.TypeShort(l.Type)})" : subject?.Name ?? "(disciplină ștearsă)",
+            Title = mini && Zoom == 0 ? subject?.Short ?? "?" : subject?.Name ?? "(disciplină ștearsă)",
             Mini = mini,
+            WrapLine2 = mini && Zoom > 0,
+            Owner = entity,
             ShortTitle = subject?.Short ?? "?",
             Line2 = line2,
             Room = room?.Name ?? "—",
@@ -578,11 +587,15 @@ public sealed partial class TimetableViewModel : PageViewModel
         Pending.Clear();
         var d = Store.Data;
         var lk = Store.Lk;
-        IEnumerable<TeachingActivity> q = IsAll ? d.Activities : SelectedEntity?.Model switch
+        // în „Toate …": toată sarcina (sau doar coloana aleasă cu un clic / anii filtrați)
+        var scope = IsAll ? FocusEntity() : SelectedEntity?.Model;
+        IEnumerable<TeachingActivity> q = scope switch
         {
             StudentGroup g => d.Activities.Where(a => Audience.Concerns(a.Groups, g.Code)),
             Teacher t => d.Activities.Where(a => a.TeacherId == t.Id),
             Room r => d.Activities.Where(a => r.Allows(a.Type)),
+            _ when IsAll && YearFilterActive => d.Activities.Where(a => VisibleColumns().Any(c => Audience.Concerns(a.Groups, c.Key))),
+            _ when IsAll => d.Activities,
             _ => Enumerable.Empty<TeachingActivity>(),
         };
         var items = q.Select(a =>
@@ -603,24 +616,28 @@ public sealed partial class TimetableViewModel : PageViewModel
                 Tooltip = $"{subject?.Name} — {Ro.TypeLabel(a.Type)}, {a.HoursPerWeek} ore/săptămână\n" +
                           $"Grupe: {Audience.Format(a.Groups)}{(a.Students > 0 ? $" ({a.Students} studenți)" : "")}\n" +
                           $"Profesor: {lk.Teacher(a.TeacherId)?.FullLabel ?? "—"}\nPlasat: {placed} din {a.HoursPerWeek} ore\n" +
-                          "Trageți în grilă pentru a plasa · dublu-clic: plasare automată",
+                          "Trageți în tabel pentru a plasa · dublu-clic: plasare automată",
             };
         }).ToList();
 
         int toPlace = items.Where(i => !i.IsComplete).Sum(i => i.Hours - i.Placed);
         int incomplete = items.Count(i => !i.IsComplete);
-        PendingSummary = incomplete == 0
-            ? "Toată sarcina este plasată ✓"
-            : $"{Ro.Count(incomplete, "activitate", "activități")} · {toPlace} ore de plasat";
+        HasLoad = d.Activities.Count > 0;
+        PendingSummary = items.Count == 0
+            ? (HasLoad ? "Nicio activitate pentru această selecție." : "Sarcina didactică nu este importată.")
+            : incomplete == 0
+                ? "Toată sarcina este plasată ✓"
+                : $"{Ro.Count(incomplete, "activitate", "activități")} · {toPlace} ore de plasat — trageți în tabel";
 
         foreach (var i in items
                      .Where(i => ShowCompleted || !i.IsComplete)
-                     .Where(i => Ro.Matches(i.Title, PendingSearch) || Ro.Matches(i.Groups, PendingSearch) || Ro.Matches(i.Teacher, PendingSearch))
+                     .Where(i => Ro.Matches(i.Title, PaletteSearch) || Ro.Matches(i.Groups, PaletteSearch) || Ro.Matches(i.Teacher, PaletteSearch))
                      .OrderBy(i => i.IsComplete)
                      .ThenBy(i => i.Title, StringComparer.Create(Ro.Culture, true))
                      .ThenBy(i => i.Type)
                      .Take(300))
             Pending.Add(i);
+        OnPropertyChanged(nameof(PaletteEmpty));
     }
 
     private void BuildIssues()
@@ -689,169 +706,7 @@ public sealed partial class TimetableViewModel : PageViewModel
         SelectedEntity = Entities[(i + delta + Entities.Count) % Entities.Count];
     }
 
-    // ───────────────────────── Drag & drop ─────────────────────────
-
-    private (Guid? Teacher, List<string> Groups, LessonType Type, HashSet<Guid> Ignore, WeekParity Week, Guid? PreferredRoom, Guid? ActivityId) Describe(object payload)
-    {
-        switch (payload)
-        {
-            case ActivityItemVM a:
-            {
-                int remaining = a.Hours - a.Placed;
-                return (a.Model.TeacherId, a.Model.Groups, a.Model.Type, new HashSet<Guid>(),
-                    remaining == 1 ? WeekParity.Impara : WeekParity.Saptamanal, PreferredRoomFor(a.Model), a.Model.Id);
-            }
-            case LessonCardVM c:
-                return (c.Model.TeacherId, c.Model.Groups, c.Model.Type, new HashSet<Guid> { c.Id }, c.Model.Week, c.Model.RoomId, c.Model.ActivityId);
-            default:
-                return (null, new List<string>(), LessonType.Curs, new HashSet<Guid>(), WeekParity.Saptamanal, null, null);
-        }
-    }
-
-    /// <summary>
-    /// În vizualizarea „Toate …" o lecție rămâne în coloana ei: la grupe — una dintre grupele lecției,
-    /// la profesori — profesorul lecției; la auditorii se poate alege orice coloană (lecția primește acea sală).
-    /// </summary>
-    private static bool FitsColumn(Guid? teacher, List<string> groups, CellVM cell) => cell.Entity switch
-    {
-        StudentGroup g => Audience.Concerns(groups, g.Code),
-        Teacher t => teacher == t.Id,
-        _ => true,
-    };
-
-    public void BeginDrag(object payload)
-    {
-        IsDragging = true;
-        var info = Describe(payload);
-        var d = Store.Data;
-        var quick = new Dictionary<(int Day, int Slot), IssueSeverity?>();
-        foreach (var cell in AllCells)
-        {
-            if (!FitsColumn(info.Teacher, info.Groups, cell))
-            {
-                cell.DropState = DropState.Bad;
-                continue;
-            }
-            if (!quick.TryGetValue((cell.Day, cell.Slot), out var sev))
-                quick[(cell.Day, cell.Slot)] = sev = ConflictService.QuickCheck(d, Store.Lk, info.Teacher, info.Groups, cell.Day, cell.Slot, info.Week, info.Ignore);
-            var room = EntityOf(cell) as Room;
-            DropState state;
-            if (sev == IssueSeverity.Error) state = DropState.Bad;
-            else if (room != null)
-            {
-                bool busy = d.Lessons.Any(o => !info.Ignore.Contains(o.Id) && o.RoomId == room.Id && o.Day == cell.Day && o.Slot == cell.Slot
-                                               && ConflictService.WeeksOverlap(o.Week, info.Week));
-                state = busy ? DropState.Bad : (!room.Allows(info.Type) || sev == IssueSeverity.Warning ? DropState.Warn : DropState.Ok);
-            }
-            else
-            {
-                var probe = new Lesson
-                {
-                    Id = info.Ignore.FirstOrDefault(), ActivityId = info.ActivityId, TeacherId = info.Teacher,
-                    Groups = info.Groups, Type = info.Type, Day = cell.Day, Slot = cell.Slot, Week = info.Week,
-                };
-                var suggested = AutoScheduler.SuggestRoom(d, Store.Lk, probe, info.PreferredRoom, info.Ignore);
-                state = suggested == null || sev == IssueSeverity.Warning ? DropState.Warn : DropState.Ok;
-            }
-            cell.DropState = state;
-        }
-        DragHint = IsMatrix
-            ? Mode switch
-            {
-                ScheduleViewMode.Group => "Mutați în coloana uneia dintre grupele lecției · verde = liber · galben = fără sală potrivită / doleanță · roșu = ocupat sau altă grupă.",
-                ScheduleViewMode.Teacher => "Mutați în coloana aceluiași profesor · verde = liber · galben = fără sală potrivită / doleanță · roșu = ocupat sau alt profesor.",
-                _ => "Eliberați în coloana auditoriului dorit — lecția primește acea sală · verde = liber · galben = sală nepotrivită / doleanță · roșu = ocupat.",
-            }
-            : payload is LessonCardVM
-                ? "Verde = liber · galben = fără sală potrivită / doleanță · roșu = conflict. Ctrl = copiere. Trageți în lista din stânga pentru a scoate din orar."
-                : "Verde = liber · galben = fără sală potrivită / doleanță · roșu = profesorul sau grupa sunt ocupați.";
-    }
-
-    public void EndDrag()
-    {
-        IsDragging = false;
-        DragHint = "";
-        foreach (var cell in AllCells)
-        {
-            cell.DropState = DropState.None;
-            cell.IsDropTarget = false;
-        }
-    }
-
-    public void HoverCell(CellVM? target)
-    {
-        foreach (var cell in AllCells) cell.IsDropTarget = cell == target;
-    }
-
-    public void Drop(object payload, CellVM cell, bool copy)
-    {
-        var info = Describe(payload);
-        if (!FitsColumn(info.Teacher, info.Groups, cell))
-        {
-            Toasts.Show(Mode == ScheduleViewMode.Teacher
-                    ? "Lecția se poate muta doar în coloana profesorului ei."
-                    : "Lecția se poate muta doar în coloanele grupelor ei.",
-                ToastKind.Warning, seconds: 4);
-            return;
-        }
-        var room = cell.Entity as Room;
-        switch (payload)
-        {
-            case ActivityItemVM a:
-                PlaceActivity(a.Model, cell.Day, cell.Slot, room);
-                break;
-            case LessonCardVM c when copy:
-                CopyLesson(c.Model, cell.Day, cell.Slot, room);
-                break;
-            case LessonCardVM c:
-                MoveLesson(c.Model.Id, cell.Day, cell.Slot, room);
-                break;
-        }
-    }
-
-    public void DropOnPending(object payload)
-    {
-        if (payload is LessonCardVM c) DeleteLesson(c, confirm: false);
-    }
-
-    private Guid? PreferredRoomFor(TeachingActivity a) =>
-        Store.Data.Lessons.Where(l => l.ActivityId == a.Id && l.RoomId != null).Select(l => l.RoomId).FirstOrDefault();
-
-    /// <param name="targetRoom">Sala impusă (coloana din „Toate auditoriile"); altfel se alege automat.</param>
-    public void PlaceActivity(TeachingActivity a, int day, int slot, Room? targetRoom = null)
-    {
-        var lk = Store.Lk;
-        int remaining = a.HoursPerWeek - lk.PlacedHoursOf(a.Id);
-        var week = WeekParity.Saptamanal;
-        if (remaining == 1)
-        {
-            bool oddTaken = Store.Data.Lessons.Any(l => l.Day == day && l.Slot == slot && l.Week == WeekParity.Impara
-                                                        && Audience.FirstOverlap(a.Groups, l.Groups) != null);
-            week = oddTaken ? WeekParity.Para : WeekParity.Impara;
-        }
-        var lesson = new Lesson
-        {
-            ActivityId = a.Id, SubjectId = a.SubjectId, TeacherId = a.TeacherId, Type = a.Type,
-            Groups = a.Groups.ToList(), Day = day, Slot = slot, Week = week,
-        };
-        var fixedRoom = targetRoom ?? (SelectedEntity?.Model as Room);
-        lesson.RoomId = fixedRoom != null
-            ? fixedRoom.Id
-            : AutoScheduler.SuggestRoom(Store.Data, lk, lesson, PreferredRoomFor(a))?.Id;
-
-        var subject = lk.SubjectName(a.SubjectId);
-        _selectedId = lesson.Id;
-        Store.Mutate($"Plasare „{subject}”", d => d.Lessons.Add(lesson));
-
-        var where = $"{Ro.Day(day)}, perechea {Ro.Roman(slot)}" + (week != WeekParity.Saptamanal ? $" ({Ro.WeekLabel(week).ToLowerInvariant()})" : "");
-        var errors = Store.Report.ByLesson[lesson.Id].Where(i => i.Severity == IssueSeverity.Error).ToList();
-        if (errors.Count > 0)
-            Toasts.Show($"„{subject}” plasată cu conflict: {errors[0].Message}", ToastKind.Warning, "Anulează", () => Store.Undo());
-        else if (remaining <= 0)
-            Toasts.Show($"„{subject}” era deja plasată integral — s-a adăugat o lecție suplimentară ({where}).", ToastKind.Warning, "Anulează", () => Store.Undo());
-        else
-            Toasts.Show($"„{subject}” → {where}, aud. {lk.RoomName(lesson.RoomId)}", ToastKind.Success, "Anulează", () => Store.Undo(), 4);
-    }
+    // ───────────────────────── Mutare cu tastatura ─────────────────────────
 
     /// <param name="targetRoom">Sala impusă (coloana din „Toate auditoriile"); altfel se păstrează sau se alege alta liberă.</param>
     public void MoveLesson(Guid lessonId, int day, int slot, Room? targetRoom = null)
@@ -898,21 +753,6 @@ public sealed partial class TimetableViewModel : PageViewModel
                   (roomChange != null ? $" ({roomChange})" : "");
         if (errors.Count > 0) Toasts.Show(msg + ". Atenție: " + errors[0].Message, ToastKind.Warning, "Anulează", () => Store.Undo());
         else Toasts.Show(msg, ToastKind.Success, "Anulează", () => Store.Undo(), 3);
-    }
-
-    public void CopyLesson(Lesson source, int day, int slot, Room? targetRoom = null)
-    {
-        var copy = Json.Clone(source);
-        copy.Id = Guid.NewGuid();
-        copy.Day = day;
-        copy.Slot = slot;
-        copy.Locked = false;
-        var fixedRoom = targetRoom ?? (SelectedEntity?.Model as Room);
-        if (fixedRoom != null) copy.RoomId = fixedRoom.Id;
-        else copy.RoomId = AutoScheduler.SuggestRoom(Store.Data, Store.Lk, copy, source.RoomId)?.Id;
-        _selectedId = copy.Id;
-        Store.Mutate($"Copiere „{Store.Lk.SubjectShort(source.SubjectId)}”", d => d.Lessons.Add(copy));
-        Toasts.Show($"Lecția a fost copiată în {Ro.Day(day).ToLowerInvariant()}, perechea {Ro.Roman(slot)}.", ToastKind.Success, "Anulează", () => Store.Undo(), 3);
     }
 
     /// <summary>Mutare cu tastatura (Alt + săgeți).</summary>
@@ -980,6 +820,90 @@ public sealed partial class TimetableViewModel : PageViewModel
             l.RoomId = roomId;
         });
         Toasts.Show($"Auditoriu schimbat: {Store.Lk.RoomName(roomId)}", ToastKind.Success, seconds: 3);
+    }
+
+    public void SetType(LessonCardVM card, LessonType type)
+    {
+        if (card.Type == type) return;
+        Store.Mutate("Schimbare tip lecție", d =>
+        {
+            var l = d.Lessons.First(x => x.Id == card.Id);
+            l.Type = type;
+            // legătura cu sarcina didactică urmează tipul (dacă există activitatea potrivită)
+            if (Store.Lk.Activity(l.ActivityId) is { } a && a.Type != type)
+                l.ActivityId = DropPlanner.ExactActivity(d, Store.Lk, l.SubjectId, type, l.Groups)?.Id;
+        });
+        ReportConflicts(card.Id, $"Tipul lecției: {Ro.TypeLabel(type).ToLowerInvariant()}.");
+    }
+
+    public void SetTeacher(LessonCardVM card, Guid? teacherId)
+    {
+        if (card.Model.TeacherId == teacherId) return;
+        Store.Mutate("Schimbare profesor", d => d.Lessons.First(x => x.Id == card.Id).TeacherId = teacherId);
+        ReportConflicts(card.Id, teacherId == null ? "Lecția nu mai are profesor." : $"Profesor: {Store.Lk.TeacherName(teacherId)}.");
+    }
+
+    /// <summary>Profesorii pentru meniul „Profesor": întâi cei care predau deja disciplina, apoi ceilalți; ocupații sunt marcați.</summary>
+    public List<(Teacher Teacher, bool Busy, bool Relevant)> TeacherChoices(LessonCardVM card)
+    {
+        var l = card.Model;
+        var d = Store.Data;
+        var relevant = d.Activities.Where(a => a.SubjectId == l.SubjectId && a.TeacherId != null).Select(a => a.TeacherId!.Value)
+            .Concat(d.Lessons.Where(o => o.SubjectId == l.SubjectId && o.TeacherId != null).Select(o => o.TeacherId!.Value))
+            .ToHashSet();
+        var busy = d.Lessons.Where(o => o.Id != l.Id && o.Day == l.Day && o.Slot == l.Slot && o.TeacherId != null
+                                        && ConflictService.WeeksOverlap(o.Week, l.Week))
+                            .Select(o => o.TeacherId!.Value).ToHashSet();
+        return d.Teachers
+            .Select(t => (Teacher: t, Busy: busy.Contains(t.Id), Relevant: relevant.Contains(t.Id)))
+            .OrderByDescending(x => x.Relevant)
+            .ThenBy(x => x.Busy)
+            .ThenBy(x => x.Teacher.Name, StringComparer.Create(Ro.Culture, true))
+            .ToList();
+    }
+
+    /// <summary>Pentru cine este lecția în coloana grupei: toată grupa sau o subgrupă (ex. laborator pe subgrupe).</summary>
+    public static List<(string Code, string Label)> AudienceChoices(StudentGroup g)
+    {
+        var list = new List<(string, string)> { (g.Code, $"Toată grupa {g.Code}") };
+        var subs = g.Subgroups.Select(s => s.Code).Where(c => c.Length > 0).ToList();
+        if (subs.Count == 0) subs = new List<string> { g.Code + "-1", g.Code + "-2" };
+        foreach (var s in subs) list.Add((s, $"Doar subgrupa {Audience.SubgroupSuffix(s)} ({s})"));
+        return list;
+    }
+
+    public void SetAudience(LessonCardVM card, StudentGroup g, string code)
+    {
+        var own = card.Model.Groups.Where(c => DropPlanner.SameBase(c, g.Code)).ToList();
+        if (own.Count == 1 && string.Equals(own[0], code, StringComparison.OrdinalIgnoreCase)) return;
+        Store.Mutate("Grupă / subgrupă", d =>
+        {
+            var l = d.Lessons.First(x => x.Id == card.Id);
+            l.Groups = l.Groups.Where(c => !DropPlanner.SameBase(c, g.Code)).Append(code).ToList();
+            if (Store.Lk.Activity(l.ActivityId) is { } a && !DropPlanner.SameCodes(a.Groups, l.Groups)
+                && DropPlanner.ExactActivity(d, Store.Lk, l.SubjectId, l.Type, l.Groups) is { } exact)
+                l.ActivityId = exact.Id;
+            // subgrupa nouă apare și în pagina „Grupe"
+            var group = d.Groups.FirstOrDefault(x => x.Id == g.Id);
+            if (group != null && Audience.IsSubgroup(code) && !group.Subgroups.Any(s => string.Equals(s.Code, code, StringComparison.OrdinalIgnoreCase)))
+                group.Subgroups.Add(new Subgroup { Code = code, Students = group.Students > 0 ? (int)Math.Ceiling(group.Students / 2.0) : 0 });
+        });
+        ReportConflicts(card.Id, Audience.IsSubgroup(code) ? $"Lecția este doar pentru subgrupa {code}." : $"Lecția este pentru toată grupa {code}.");
+    }
+
+    /// <summary>Scoate grupa dintr-o lecție comună (cursul rămâne pentru celelalte grupe).</summary>
+    public void RemoveGroupFromLesson(LessonCardVM card, StudentGroup g)
+    {
+        Store.Mutate($"Scoatere {g.Code} din „{card.ShortTitle}”", d => DropPlanner.RemoveGroup(d, new[] { card.Id }, g.Code));
+        Toasts.Show($"Grupa {g.Code} a fost scoasă din „{card.Title}”.", ToastKind.Info, "Anulează", () => Store.Undo());
+    }
+
+    /// <summary>Confirmarea unei modificări, cu avertisment dacă lecția a intrat în conflict.</summary>
+    private void ReportConflicts(Guid lessonId, string message)
+    {
+        var error = Store.Report.ByLesson[lessonId].FirstOrDefault(i => i.Severity == IssueSeverity.Error);
+        if (error != null) Toasts.Show($"{message} Atenție: {error.Message}", ToastKind.Warning, "Anulează", () => Store.Undo());
+        else Toasts.Show(message, ToastKind.Success, "Anulează", () => Store.Undo(), 3);
     }
 
     public void ToggleLock(LessonCardVM card)
@@ -1071,7 +995,7 @@ public sealed partial class TimetableViewModel : PageViewModel
         };
         // „Toate …" → un singur PDF cu orarul fiecărei grupe / fiecărui profesor / auditoriu
         var tables = IsAll
-            ? Entities.Where(e => !e.IsAll).Select(e => Table(e.Model)).ToList()
+            ? VisibleColumns().Select(e => Table(e.Model)).ToList()
             : new List<EntityTimetable> { Table(SelectedEntity.Model) };
         if (tables.Count == 0) return;
         var title = IsAll ? SelectedEntity.Label : tables[0].Title;
