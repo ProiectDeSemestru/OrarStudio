@@ -157,6 +157,9 @@
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                     </ItemsControl>
+                    <!-- celula de sub cursor în timpul tragerii: doar se desenează (fără recalcularea tabelului) -->
+                    <Border x:Name="TargetRing" Margin="-1" CornerRadius="9" BorderThickness="2.5" BorderBrush="{DynamicResource Brush.Accent}"
+                            Opacity="0" IsHitTestVisible="False"/>
                 </Grid>
             </Border>
             <DataTemplate.Triggers>
@@ -193,8 +196,7 @@
                     <Setter TargetName="CellBorder" Property="BorderBrush" Value="{DynamicResource Brush.Danger}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsDropTarget}" Value="True">
-                    <Setter TargetName="CellBorder" Property="BorderThickness" Value="2.5"/>
-                    <Setter TargetName="CellBorder" Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
+                    <Setter TargetName="TargetRing" Property="Opacity" Value="1"/>
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
@@ -762,17 +764,22 @@
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
                     </ScrollViewer>
-                    <ScrollViewer x:Name="MatrixBodyScroll" Grid.Row="1" Grid.Column="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
-                                  ScrollChanged="MatrixBody_ScrollChanged" PreviewMouseWheel="MatrixBody_PreviewMouseWheel" Focusable="False">
-                        <ItemsControl ItemsSource="{Binding MatrixCellItems}" Focusable="False" HorizontalAlignment="Left" VerticalAlignment="Top"
-                                      ItemContainerStyle="{StaticResource MatrixItem}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <Grid ui:GridDefs.Columns="{Binding MatrixColumnSpec}" ui:GridDefs.Rows="{Binding MatrixRowSpec}"/>
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                        </ItemsControl>
-                    </ScrollViewer>
+                    <!-- corpul tabelului: panou virtualizat — se creează doar celulele care se văd (deschidere și derulare rapide) -->
+                    <ItemsControl x:Name="MatrixBody" Grid.Row="1" Grid.Column="1" ItemsSource="{Binding MatrixCellItems}" Focusable="False"
+                                  ScrollViewer.ScrollChanged="MatrixBody_ScrollChanged" PreviewMouseWheel="MatrixBody_PreviewMouseWheel">
+                        <ItemsControl.Template>
+                            <ControlTemplate TargetType="ItemsControl">
+                                <ScrollViewer x:Name="PART_Scroll" CanContentScroll="True" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Focusable="False">
+                                    <ItemsPresenter/>
+                                </ScrollViewer>
+                            </ControlTemplate>
+                        </ItemsControl.Template>
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <ui:MatrixPanel Columns="{Binding MatrixColumnCount}" CellWidth="{Binding MatrixCellWidth}" CellHeight="{Binding MatrixCellHeight}"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
 
                     <!-- tabel fără coloane: ce trebuie făcut -->
                     <Border Grid.Row="1" Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" Padding="22,16" CornerRadius="12"

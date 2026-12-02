@@ -46,8 +46,10 @@ public sealed partial class DashboardViewModel : PageViewModel
     [ObservableProperty] private string _todayText = "";
     [ObservableProperty] private string _greeting = "";
     [ObservableProperty] private bool _hasIssues;
-    /// <summary>Proiect nou, fără sarcină didactică: se afișează „Primii pași".</summary>
+    /// <summary>Proiect nou, fără date: se afișează „Primii pași" (import, auditorii, generare).</summary>
     [ObservableProperty] private bool _isEmpty;
+    /// <summary>Grupele, profesorii, disciplinele și auditoriile există, orarul încă nu: se arată cum se face în editor.</summary>
+    [ObservableProperty] private bool _isReadyToBuild;
 
     public ObservableCollection<BarItem> DayBars { get; } = new();
     public ObservableCollection<BarItem> RoomBars { get; } = new();
@@ -61,7 +63,9 @@ public sealed partial class DashboardViewModel : PageViewModel
         var lk = Store.Lk;
         var s = d.Settings;
         Lessons = d.Lessons.Count;
-        IsEmpty = d.Activities.Count == 0 && d.Lessons.Count == 0;
+        bool noTimetable = d.Activities.Count == 0 && d.Lessons.Count == 0;
+        IsEmpty = noTimetable && d.Groups.Count == 0;
+        IsReadyToBuild = noTimetable && d.Groups.Count > 0;
         Groups = d.Groups.Count;
         Teachers = d.Teachers.Count;
         Rooms = d.Rooms.Count;

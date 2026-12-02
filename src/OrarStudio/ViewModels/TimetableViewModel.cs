@@ -77,8 +77,11 @@ public sealed partial class CellVM : GridItemVM
 {
     public int Day { get; init; }
     public int Slot { get; init; }
-    /// <summary>În vizualizarea „Toate …": grupa, profesorul sau auditoriul coloanei (altfel null).</summary>
-    public object? Entity { get; init; }
+    /// <summary>
+    /// În vizualizarea „Toate …": grupa, profesorul sau auditoriul coloanei (altfel null).
+    /// Se reactualizează când datele se reîncarcă (ex. după „Anulează" obiectele sunt altele, cu aceleași valori).
+    /// </summary>
+    public object? Entity { get; set; }
     /// <summary>Celulă mică, din vizualizarea „Toate …".</summary>
     public bool Compact { get; init; }
     public ObservableCollection<CellColumnVM> Columns { get; } = new();
@@ -89,13 +92,27 @@ public sealed partial class CellVM : GridItemVM
     [ObservableProperty] private bool _hasLessons;
     [ObservableProperty] private int _columnCount = 1;
 
+    /// <summary>Ce afișează acum celula (semnăturile cartonașelor): dacă nu s-a schimbat, cartonașele nu se refac.</summary>
+    private string? _content;
+
     public IEnumerable<LessonCardVM> Cards =>
         Columns.SelectMany(c => new[] { c.Full, c.Odd, c.Even }).Where(x => x != null)!;
 
     public void SetLessons(List<LessonCardVM> cards)
     {
-        Columns.Clear();
         var ordered = cards.OrderBy(c => c.Badge, StringComparer.OrdinalIgnoreCase).ThenBy(c => c.Title).ToList();
+        // Refacerea cartonașelor e scumpă (sute de elemente vizuale): după o tragere se schimbă doar câteva celule,
+        // celelalte își păstrează cartonașele — se actualizează doar legătura la lecție (obiectul poate fi altul după „Anulează").
+        var content = string.Join("\n", ordered.Select(c => c.Signature));
+        if (content == _content)
+        {
+            var fresh = cards.ToDictionary(c => c.Id);
+            foreach (var c in Cards)
+                if (fresh.TryGetValue(c.Id, out var f)) c.Rebind(f.Model, f.Owner);
+            return;
+        }
+        _content = content;
+        Columns.Clear();
         foreach (var w in ordered.Where(c => c.Week == WeekParity.Saptamanal))
             Columns.Add(new CellColumnVM { Full = w });
         var odd = ordered.Where(c => c.Week == WeekParity.Impara).ToList();
@@ -118,7 +135,17 @@ public sealed partial class LessonCardVM : ObservableObject
 {
     public LessonCardVM(Lesson model) => Model = model;
 
-    public Lesson Model { get; }
+    public Lesson Model { get; private set; }
+
+    /// <summary>Tot ce se vede pe cartonaș (și în tooltip): două cartonașe cu aceeași semnătură arată identic.</summary>
+    public string Signature { get; init; } = "";
+
+    /// <summary>Cartonașul păstrat la reîmprospătare se leagă de obiectele curente (aceleași valori).</summary>
+    public void Rebind(Lesson model, object? owner)
+    {
+        Model = model;
+        _owner = owner;
+    }
     public Guid Id => Model.Id;
     public WeekParity Week => Model.Week;
     public LessonType Type => Model.Type;
@@ -143,7 +170,8 @@ public sealed partial class LessonCardVM : ObservableObject
     /// <summary>Al doilea rând al cartonașului mic poate ocupa două linii (celule normale și mari).</summary>
     public bool WrapLine2 { get; init; }
     /// <summary>Coloana (grupa / profesorul / auditoriul) în care este afișat cartonașul.</summary>
-    public object? Owner { get; init; }
+    public object? Owner { get => _owner; init => _owner = value; }
+    private object? _owner;
 
     [ObservableProperty] private bool _isSelected;
     [ObservableProperty] private bool _compact;
@@ -234,6 +262,10 @@ public sealed partial class TimetableViewModel : PageViewModel
     [ObservableProperty] private IReadOnlyList<GridItemVM> _matrixCellItems = Array.Empty<GridItemVM>();
     [ObservableProperty] private string _matrixColumnSpec = "";
     [ObservableProperty] private string _matrixRowSpec = "";
+    // corpul tabelului (panou virtualizat): numărul de coloane și mărimea unei celule
+    [ObservableProperty] private int _matrixColumnCount = 1;
+    [ObservableProperty] private double _matrixCellWidth = 156;
+    [ObservableProperty] private double _matrixCellHeight = 72;
 
     public ObservableCollection<GridItemVM> GridItems { get; } = new();
     [ObservableProperty] private string _columnSpec = "";
@@ -285,6 +317,13 @@ public sealed partial class TimetableViewModel : PageViewModel
         {
             var first = Store.Report.Issues.FirstOrDefault(i => i.Severity == IssueSeverity.Error);
             if (first != null) FocusLesson(first.LessonId);
+        }
+        else if (parameter == null && !IsAll)
+        {
+            // deschiderea editorului (meniul lateral, panoul de control): întotdeauna tot tabelul —
+            // „Toate grupele / Toți profesorii / Toate auditoriile", nu prima grupă sau primul profesor
+            FocusKey = null;
+            LoadEntities(AllKey);
         }
     }
 
@@ -365,7 +404,13 @@ public sealed partial class TimetableViewModel : PageViewModel
         MatrixEmptyText = columns.Count > 0 ? "" : EmptyMatrixText();
         var key = $"{Mode}|{zoom}|{string.Join(",", dayList)}|{string.Join(",", slots.Select(x => $"{x.Number}:{x.Start}-{x.End}"))}|" +
                   string.Join(",", columns.Select(c => $"{c.Key}={c.Label}={c.Detail}"));
-        if (key == _matrixKey) return;
+        if (key == _matrixKey)
+        {
+            // același tabel: celulele rămân, doar se leagă de obiectele curente ale coloanelor
+            foreach (var cell in _matrixCells)
+                if (cell.Col < columns.Count) cell.Entity = columns[cell.Col].Model;
+            return;
+        }
         _matrixKey = key;
 
         var headers = new List<GridItemVM>();
@@ -403,6 +448,9 @@ public sealed partial class TimetableViewModel : PageViewModel
 
         MatrixColumnSpec = string.Join(" ", Enumerable.Repeat(ColWidths[zoom].ToString(CultureInfo.InvariantCulture), columns.Count));
         MatrixRowSpec = string.Join(" ", Enumerable.Repeat(RowHeights[zoom].ToString(CultureInfo.InvariantCulture), row));
+        MatrixColumnCount = Math.Max(1, columns.Count);
+        MatrixCellWidth = ColWidths[zoom];
+        MatrixCellHeight = RowHeights[zoom];
         MatrixHeaderItems = headers;
         MatrixLeftItems = left;
         MatrixCellItems = cells;
@@ -564,9 +612,12 @@ public sealed partial class TimetableViewModel : PageViewModel
             line2 = string.Join(" · ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
         }
 
+        var title = mini && Zoom == 0 ? subject?.Short ?? "?" : subject?.Name ?? "(disciplină ștearsă)";
+        var tooltip = tip.ToString();
+        IssueSeverity? severity = issues.Count == 0 ? null : issues.Max(i => i.Severity);
         return new LessonCardVM(l)
         {
-            Title = mini && Zoom == 0 ? subject?.Short ?? "?" : subject?.Name ?? "(disciplină ștearsă)",
+            Title = title,
             Mini = mini,
             WrapLine2 = mini && Zoom > 0,
             Owner = entity,
@@ -576,15 +627,16 @@ public sealed partial class TimetableViewModel : PageViewModel
             TypeLabel = Ro.TypeLabel(l.Type),
             Badge = badge,
             SubjectColor = subject?.Color ?? "#6366F1",
-            Tooltip = tip.ToString(),
-            Severity = issues.Count == 0 ? null : issues.Max(i => i.Severity),
+            Tooltip = tooltip,
+            Severity = severity,
             ColorBySubject = ColorBySubject,
+            // tooltip-ul conține deja disciplina, tipul, profesorul, grupele, sala, ziua, periodicitatea, blocarea și problemele
+            Signature = string.Join("\u001f", l.Id, title, line2, room?.Name, badge, subject?.Color, severity, ColorBySubject, mini, Zoom, tooltip),
         };
     }
 
     private void BuildPending()
     {
-        Pending.Clear();
         var d = Store.Data;
         var lk = Store.Lk;
         // în „Toate …": toată sarcina (sau doar coloana aleasă cu un clic / anii filtrați)
@@ -629,14 +681,15 @@ public sealed partial class TimetableViewModel : PageViewModel
                 ? "Toată sarcina este plasată ✓"
                 : $"{Ro.Count(incomplete, "activitate", "activități")} · {toPlace} ore de plasat — trageți în tabel";
 
-        foreach (var i in items
-                     .Where(i => ShowCompleted || !i.IsComplete)
-                     .Where(i => Ro.Matches(i.Title, PaletteSearch) || Ro.Matches(i.Groups, PaletteSearch) || Ro.Matches(i.Teacher, PaletteSearch))
-                     .OrderBy(i => i.IsComplete)
-                     .ThenBy(i => i.Title, StringComparer.Create(Ro.Culture, true))
-                     .ThenBy(i => i.Type)
-                     .Take(300))
-            Pending.Add(i);
+        var shown = items
+            .Where(i => ShowCompleted || !i.IsComplete)
+            .Where(i => Ro.Matches(i.Title, PaletteSearch) || Ro.Matches(i.Groups, PaletteSearch) || Ro.Matches(i.Teacher, PaletteSearch))
+            .OrderBy(i => i.IsComplete)
+            .ThenBy(i => i.Title, StringComparer.Create(Ro.Culture, true))
+            .ThenBy(i => i.Type)
+            .Take(300)
+            .ToList();
+        Sync(Pending, shown, x => x.Model.Id, x => $"{x.Title}\u001f{x.TypeLabel}\u001f{x.Groups}\u001f{x.Teacher}\u001f{x.Hours}\u001f{x.Placed}\u001f{x.Color}\u001f{x.Tooltip}");
         OnPropertyChanged(nameof(PaletteEmpty));
     }
 
@@ -667,9 +720,20 @@ public sealed partial class TimetableViewModel : PageViewModel
 
     private void SelectLessonById(Guid id)
     {
-        var card = AllCells.SelectMany(c => c.Cards).FirstOrDefault(c => c.Id == id);
-        Select(card);
+        var cell = AllCells.FirstOrDefault(c => c.Cards.Any(x => x.Id == id));
+        Select(cell?.Cards.First(x => x.Id == id));
+        if (cell != null && IsMatrix)
+        {
+            // în tabelul mare celula poate fi în afara ferestrei — vizualizarea derulează până la ea
+            ScrollTarget = cell;
+            ScrollRequested?.Invoke(this, EventArgs.Empty);
+        }
     }
+
+    /// <summary>Celula de adus în fereastră în tabelul „Toate …" (lecția căutată dintr-o problemă sau din altă pagină).</summary>
+    public CellVM? ScrollTarget { get; private set; }
+    public event EventHandler? ScrollRequested;
+    public void ClearScrollTarget() => ScrollTarget = null;
 
     /// <summary>Deschide perspectiva potrivită și selectează lecția (ex. dintr-o problemă din listă).</summary>
     public void FocusLesson(Guid lessonId)

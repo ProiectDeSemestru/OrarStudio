@@ -14,7 +14,7 @@
     <Product>Orar Studio</Product>
     <AssemblyTitle>Orar Studio — planificator de orar universitar</AssemblyTitle>
     <Description>Aplicație desktop pentru elaborarea, verificarea, exportul și publicarea orarului universitar.</Description>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Copyright>© 2026 Orar Studio</Copyright>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- MVVMTK0042/0045: sugestii pentru proprietăți parțiale (nu sunt necesare în WPF) -->

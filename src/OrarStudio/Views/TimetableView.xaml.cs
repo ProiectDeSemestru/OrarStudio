@@ -30,10 +30,39 @@ public partial class TimetableView : UserControl
     public TimetableView()
     {
         InitializeComponent();
-        Loaded += (_, _) => Focus();
+        Loaded += (_, _) =>
+        {
+            Focus();
+            if (Vm == null) return;
+            Vm.ScrollRequested -= OnScrollRequested;
+            Vm.ScrollRequested += OnScrollRequested;
+            OnScrollRequested(Vm, EventArgs.Empty);
+        };
+        Unloaded += (_, _) =>
+        {
+            if (Vm != null) Vm.ScrollRequested -= OnScrollRequested;
+        };
     }
 
     private TimetableViewModel? Vm => DataContext as TimetableViewModel;
+
+    /// <summary>Derulează tabelul „Toate …" până la celula cerută (după ce tabelul are dimensiunile noi).</summary>
+    private void OnScrollRequested(object? sender, EventArgs e)
+    {
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
+        {
+            var cell = Vm?.ScrollTarget;
+            var sv = MatrixScroll;
+            if (Vm == null || cell == null || sv == null || !Vm.IsMatrix || !IsLoaded) return;
+            Vm.ClearScrollTarget();
+            double w = Vm.MatrixCellWidth, h = Vm.MatrixCellHeight;
+            double x = cell.Col * w, y = cell.Row * h;
+            if (x < sv.HorizontalOffset || x + w > sv.HorizontalOffset + sv.ViewportWidth)
+                sv.ScrollToHorizontalOffset(Math.Max(0, x - (sv.ViewportWidth - w) / 2));
+            if (y < sv.VerticalOffset || y + h > sv.VerticalOffset + sv.ViewportHeight)
+                sv.ScrollToVerticalOffset(Math.Max(0, y - (sv.ViewportHeight - h) / 2));
+        });
+    }
 
     // ───────────────────────── Cartonașe de lecții ─────────────────────────
 
@@ -215,8 +244,8 @@ public partial class TimetableView : UserControl
     /// <summary>Tabelul se derulează singur când lecția trasă ajunge la marginea lui (coloanele din dreapta, zilele de jos).</summary>
     private void AutoScroll(DragEventArgs e)
     {
-        var sv = Vm?.IsMatrix == true ? MatrixBodyScroll : GridScroll;
-        if (!sv.IsVisible) return;
+        var sv = Vm?.IsMatrix == true ? MatrixScroll : GridScroll;
+        if (sv == null || !sv.IsVisible) return;
         var p = e.GetPosition(sv);
         if (p.X < 0 || p.Y < 0 || p.X > sv.ActualWidth || p.Y > sv.ActualHeight) return;
         if (p.X < ScrollEdge) sv.ScrollToHorizontalOffset(sv.HorizontalOffset - ScrollStep);
@@ -310,9 +339,14 @@ public partial class TimetableView : UserControl
 
     // ───────────────────────── Vizualizarea „Toate …" ─────────────────────────
 
+    /// <summary>Derularea corpului tabelului (în șablonul lui; panoul virtualizat derulează în pixeli).</summary>
+    private ScrollViewer? MatrixScroll => _matrixScroll ??= MatrixBody.Template?.FindName("PART_Scroll", MatrixBody) as ScrollViewer;
+    private ScrollViewer? _matrixScroll;
+
     /// <summary>Antetele (coloanele și perechile) rămân fixe la derularea matricei.</summary>
     private void MatrixBody_ScrollChanged(object sender, ScrollChangedEventArgs e)
     {
+        if (e.OriginalSource is not ScrollViewer sv || !ReferenceEquals(sv, MatrixScroll)) return;
         MatrixHeaderScroll.ScrollToHorizontalOffset(e.HorizontalOffset);
         MatrixLeftScroll.ScrollToVerticalOffset(e.VerticalOffset);
     }
@@ -330,7 +364,7 @@ public partial class TimetableView : UserControl
         else if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0)
         {
             e.Handled = true;
-            MatrixBodyScroll.ScrollToHorizontalOffset(MatrixBodyScroll.HorizontalOffset - e.Delta);
+            MatrixScroll?.ScrollToHorizontalOffset(MatrixScroll.HorizontalOffset - e.Delta);
         }
     }
 

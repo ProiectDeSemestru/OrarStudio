@@ -87,6 +87,21 @@ public static class SnapshotRunner
                 }
             }
 
+            // deschiderea editorului din meniu: întotdeauna „Toate …" (nu prima grupă / primul profesor), în perspectiva curentă
+            foreach (var probe in new[] { group == null ? null : new TimetableTarget(ScheduleViewMode.Group, group.Code),
+                                          teacher == null ? null : new TimetableTarget(ScheduleViewMode.Teacher, teacher.Id.ToString()) })
+            {
+                if (probe == null) continue;
+                main.Navigate(main.Timetable, probe);
+                await Idle(300);
+                string before = main.Timetable.SelectedEntity?.Label ?? "—";
+                main.Navigate(main.Dashboard);
+                await Idle(300);
+                main.Navigate(main.Timetable);
+                await Idle(500);
+                report.AppendLine($"editor: deschis „{before}”, apoi din meniu → „{main.Timetable.SelectedEntity?.Label}”");
+            }
+
             // vizualizarea „Toate grupele / Toți profesorii / Toate auditoriile"
             foreach (var (mode, name) in new[] { (ScheduleViewMode.Group, "toate-grupele"), (ScheduleViewMode.Teacher, "toti-profesorii"), (ScheduleViewMode.Room, "toate-auditoriile") })
             {
@@ -205,6 +220,59 @@ public static class SnapshotRunner
             Capture(win, Path.Combine(dir, $"{i++:00}-editor-celule-mari.png"));
             tt.Zoom = zoom;
             await Idle(400);
+
+            // performanța editorului (diagnostic): începutul tragerii, trecerea peste celule, eliberarea, anularea
+            var dropCell = tt.MatrixCellItems.OfType<CellVM>().FirstOrDefault(c => !c.HasLessons);
+            if (subjectItem != null && dropCell != null)
+            {
+                var disp = Application.Current.Dispatcher;
+                var w = System.Diagnostics.Stopwatch.StartNew();
+                async Task<long> Drawn()
+                {
+                    await disp.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                    return w.ElapsedMilliseconds;
+                }
+                tt.BeginDrag(subjectItem.Lab);
+                long begin = w.ElapsedMilliseconds, beginDrawn = await Drawn();
+                var path = tt.MatrixCellItems.OfType<CellVM>().Take(60).ToList();
+                w.Restart();
+                foreach (var c in path)
+                {
+                    tt.HoverCell(c);
+                    await Drawn();
+                }
+                long hover = w.ElapsedMilliseconds;
+                tt.EndDrag();
+                await Drawn();
+                w.Restart();
+                tt.Drop(subjectItem.Lab, dropCell, false);
+                long drop = w.ElapsedMilliseconds, dropDrawn = await Drawn();
+                w.Restart();
+                store.Undo();
+                long undo = w.ElapsedMilliseconds, undoDrawn = await Drawn();
+                w.Restart();
+                Json.Serialize(store.Data, false);
+                long ser = w.ElapsedMilliseconds;
+                w.Restart();
+                var lkProbe = new Lookups(store.Data);
+                long lkMs = w.ElapsedMilliseconds;
+                w.Restart();
+                ConflictService.Analyze(store.Data, lkProbe);
+                long analyze = w.ElapsedMilliseconds;
+                w.Restart();
+                tt.Refresh();
+                long refresh = w.ElapsedMilliseconds, refreshDrawn = await Drawn();
+                w.Restart();
+                tt.Mode = ScheduleViewMode.Teacher;
+                long teachers = w.ElapsedMilliseconds, teachersDrawn = await Drawn();
+                w.Restart();
+                tt.Mode = ScheduleViewMode.Group;
+                long groups = w.ElapsedMilliseconds, groupsDrawn = await Drawn();
+                report.AppendLine($"perf: început tragere {begin} ms (+desen {beginDrawn - begin}) · 60 de celule {hover} ms · " +
+                                  $"eliberare {drop} ms (+desen {dropDrawn - drop}) · anulare {undo} ms (+desen {undoDrawn - undo}) · " +
+                                  $"serializare {ser} ms · Lookups {lkMs} ms · conflicte {analyze} ms · Refresh {refresh} ms (+desen {refreshDrawn - refresh}) · " +
+                                  $"„Toți profesorii” {teachers} ms (+desen {teachersDrawn - teachers}) · „Toate grupele” {groups} ms (+desen {groupsDrawn - groups})");
+            }
 
             // import (previzualizare): fișierul dat cu --import
             if (importSample != null && File.Exists(importSample))

@@ -75,13 +75,16 @@ public sealed partial class TimetableViewModel
 
     // ───────────────────────── Paleta ─────────────────────────
 
-    public IReadOnlyList<Option<PaletteTab>> PaletteTabs { get; } = new[]
+    private static readonly Option<PaletteTab> LoadTab = new(PaletteTab.Load, "Sarcina");
+    private static readonly Option<PaletteTab>[] BaseTabs =
     {
-        new Option<PaletteTab>(PaletteTab.Load, "Sarcina"),
-        new Option<PaletteTab>(PaletteTab.Subjects, "Discipline"),
-        new Option<PaletteTab>(PaletteTab.Teachers, "Profesori"),
-        new Option<PaletteTab>(PaletteTab.Rooms, "Auditorii"),
+        new(PaletteTab.Subjects, "Discipline"),
+        new(PaletteTab.Teachers, "Profesori"),
+        new(PaletteTab.Rooms, "Auditorii"),
     };
+
+    /// <summary>Filele paletei; „Sarcina" apare doar când proiectul are sarcină didactică.</summary>
+    [ObservableProperty] private IReadOnlyList<Option<PaletteTab>> _paletteTabs = BaseTabs;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsLoadTab), nameof(IsSubjectsTab), nameof(IsTeachersTab), nameof(IsRoomsTab),
@@ -182,9 +185,12 @@ public sealed partial class TimetableViewModel
         _hadLoad = hasLoad;
         if (!hasLoad)
         {
+            // fără sarcină didactică fila „Sarcina" dispare: orarul se face din discipline, profesori și auditorii
             if (Tab == PaletteTab.Load) Tab = PaletteTab.Subjects;
+            PaletteTabs = BaseTabs;
             return;
         }
+        PaletteTabs = new[] { LoadTab }.Concat(BaseTabs).ToArray();
         // la deschidere: sarcina didactică, dacă mai are ceva de plasat; altfel disciplinele (orarul se completează / ajustează direct)
         bool pending = Store.Data.Activities.Any(a => a.HoursPerWeek > Store.Lk.PlacedHoursOf(a.Id));
         Tab = first && !pending ? PaletteTab.Subjects : PaletteTab.Load;
@@ -197,26 +203,27 @@ public sealed partial class TimetableViewModel
         var search = PaletteSearch;
 
         var bySubject = d.Lessons.GroupBy(l => l.SubjectId).ToDictionary(g => g.Key, g => g.Count());
-        SubjectItems.Clear();
+        var subjects = new List<SubjectItemVM>();
         foreach (var s in d.Subjects.Where(s => Ro.Matches(s.Name, search) || Ro.Matches(s.Short, search)).OrderBy(s => s.Name, culture))
         {
             int n = bySubject.TryGetValue(s.Id, out var c) ? c : 0;
-            SubjectItems.Add(new SubjectItemVM(s)
+            subjects.Add(new SubjectItemVM(s)
             {
                 Detail = n == 0 ? "încă nu este în orar" : $"{Ro.Count(n, "lecție", "lecții")} în orar",
                 Tooltip = $"{s.Name}\nTrageți în tabel, în celula grupei: C — curs, S — seminar, L — laborator (rândul întreg — curs).\n" +
                           "Cursul aceleiași discipline pus în același interval altor grupe devine curs comun.",
             });
         }
+        Sync(SubjectItems, subjects, x => x.Model.Id, x => $"{x.Name}\u001f{x.Color}\u001f{x.Detail}\u001f{x.Tooltip}");
 
         var byTeacher = d.Lessons.Where(l => l.TeacherId != null).GroupBy(l => l.TeacherId!.Value).ToDictionary(g => g.Key, g => g.Sum(l => l.Hours));
-        TeacherItems.Clear();
+        var teachers = new List<TeacherItemVM>();
         foreach (var t in d.Teachers.Where(t => Ro.Matches(t.Name, search) || Ro.Matches(t.Title, search) || Ro.Matches(t.Department, search))
                                     .OrderBy(t => t.Name, culture))
         {
             int hours = byTeacher.TryGetValue(t.Id, out var h) ? h : 0;
             var title = string.IsNullOrWhiteSpace(t.Title) ? "" : t.Title + " · ";
-            TeacherItems.Add(new TeacherItemVM
+            teachers.Add(new TeacherItemVM
             {
                 Model = t,
                 Initials = Initials(t.Name),
@@ -224,14 +231,15 @@ public sealed partial class TimetableViewModel
                 Tooltip = $"{t.FullLabel}\nTrageți peste o lecție din tabel pentru a i-o atribui · dublu-clic: orarul profesorului",
             });
         }
+        Sync(TeacherItems, teachers, x => x.Model.Id, x => $"{x.Name}\u001f{x.Initials}\u001f{x.Detail}\u001f{x.Tooltip}");
 
         var byRoom = d.Lessons.Where(l => l.RoomId != null).GroupBy(l => l.RoomId!.Value).ToDictionary(g => g.Key, g => g.Count());
-        RoomItems.Clear();
+        var rooms = new List<RoomItemVM>();
         foreach (var r in d.Rooms.Where(r => Ro.Matches(r.Name, search) || Ro.Matches(r.Building, search) || Ro.Matches(r.KindLabel, search))
                                  .OrderBy(r => r.Name, culture))
         {
             int n = byRoom.TryGetValue(r.Id, out var c) ? c : 0;
-            RoomItems.Add(new RoomItemVM
+            rooms.Add(new RoomItemVM
             {
                 Model = r,
                 Detail = $"{r.KindLabel} · {r.Capacity} locuri" + (n > 0 ? $" · {Ro.Count(n, "lecție", "lecții")}" : ""),
@@ -239,6 +247,7 @@ public sealed partial class TimetableViewModel
                           "Trageți peste o lecție din tabel · dublu-clic: orarul auditoriului",
             });
         }
+        Sync(RoomItems, rooms, x => x.Model.Id, x => $"{x.Name}\u001f{x.Detail}\u001f{x.Tooltip}");
         UpdateQuickAdd();
         OnPropertyChanged(nameof(PaletteEmpty));
     }
@@ -492,6 +501,34 @@ public sealed partial class TimetableViewModel
             RoomItemVM r => planner.ForRoom(r.Model.Id, target),
             _ => DropPlan.Nothing(),
         };
+    }
+
+    /// <summary>
+    /// Actualizează o listă afișată fără a o reface de la zero: elementele neschimbate rămân pe loc (lista nu sare la început
+    /// și nu se redesenează tot), cele schimbate se înlocuiesc, cele noi se inserează, cele dispărute se scot.
+    /// </summary>
+    private static void Sync<T>(ObservableCollection<T> target, IReadOnlyList<T> items, Func<T, Guid> id, Func<T, string> signature)
+    {
+        var wanted = items.Select(id).ToHashSet();
+        for (int i = target.Count - 1; i >= 0; i--)
+            if (!wanted.Contains(id(target[i]))) target.RemoveAt(i);
+        for (int i = 0; i < items.Count; i++)
+        {
+            var item = items[i];
+            if (i < target.Count && id(target[i]) == id(item))
+            {
+                if (signature(target[i]) != signature(item)) target[i] = item;
+                continue;
+            }
+            for (int k = i + 1; k < target.Count; k++)
+            {
+                if (id(target[k]) != id(item)) continue;
+                target.RemoveAt(k);
+                break;
+            }
+            target.Insert(i, item);
+        }
+        while (target.Count > items.Count) target.RemoveAt(target.Count - 1);
     }
 
     private static int Rank(DropState s) => s switch { DropState.Ok => 3, DropState.Warn => 2, DropState.Bad => 1, _ => 0 };
