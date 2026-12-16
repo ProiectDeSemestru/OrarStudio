@@ -211,6 +211,13 @@
                                     <MenuItem Header="Proiect nou…" Command="{Binding NewProjectCommand}">
                                         <MenuItem.Icon><TextBlock Text="&#xE8F4;" Style="{StaticResource Icon}" FontSize="13"/></MenuItem.Icon>
                                     </MenuItem>
+                                    <MenuItem Header="Datele FMI 2023–2024 (orar gol)…" Command="{Binding LoadFacultyDataCommand}"
+                                              ToolTip="Importă datele incluse în aplicație: auditorii, discipline, profesori cu doleanțe, grupe, sarcina didactică">
+                                        <MenuItem.Icon><TextBlock Text="&#xE896;" Style="{StaticResource Icon}" FontSize="13"/></MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="Repartizează automat tot orarul" Command="{Binding AutoPlaceAllCommand}">
+                                        <MenuItem.Icon><TextBlock Text="&#xE945;" Style="{StaticResource Icon}" FontSize="13"/></MenuItem.Icon>
+                                    </MenuItem>
                                     <MenuItem Header="Deschide…" InputGestureText="Ctrl+O" Command="{Binding OpenCommand}">
                                         <MenuItem.Icon><TextBlock Text="&#xE838;" Style="{StaticResource Icon}" FontSize="13"/></MenuItem.Icon>
                                     </MenuItem>

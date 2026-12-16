@@ -382,6 +382,7 @@ public sealed partial class TimetableViewModel : PageViewModel
         BuildPending();
         BuildPalette();
         BuildIssues();
+        UpdateAutoBanner();
         OnPropertyChanged(nameof(CanAddGroup));
     }
 
@@ -635,21 +636,33 @@ public sealed partial class TimetableViewModel : PageViewModel
         };
     }
 
-    private void BuildPending()
+    /// <summary>Sarcina vizualizării curente: în „Toate …" toată (sau doar coloana aleasă cu un clic / anii filtrați).</summary>
+    private IEnumerable<TeachingActivity> ScopeActivities()
     {
         var d = Store.Data;
-        var lk = Store.Lk;
-        // în „Toate …": toată sarcina (sau doar coloana aleasă cu un clic / anii filtrați)
         var scope = IsAll ? FocusEntity() : SelectedEntity?.Model;
-        IEnumerable<TeachingActivity> q = scope switch
+        return ActivitiesOf(scope) ?? scope switch
         {
-            StudentGroup g => d.Activities.Where(a => Audience.Concerns(a.Groups, g.Code)),
-            Teacher t => d.Activities.Where(a => a.TeacherId == t.Id),
-            Room r => d.Activities.Where(a => r.Allows(a.Type)),
             _ when IsAll && YearFilterActive => d.Activities.Where(a => VisibleColumns().Any(c => Audience.Concerns(a.Groups, c.Key))),
             _ when IsAll => d.Activities,
             _ => Enumerable.Empty<TeachingActivity>(),
         };
+    }
+
+    /// <summary>Activitățile unei grupe / unui profesor / care se pot ține într-un auditoriu (null pentru altceva).</summary>
+    private static IEnumerable<TeachingActivity>? ActivitiesOf(object? entity) => entity switch
+    {
+        StudentGroup g => Store.Data.Activities.Where(a => Audience.Concerns(a.Groups, g.Code)),
+        Teacher t => Store.Data.Activities.Where(a => a.TeacherId == t.Id),
+        Room r => Store.Data.Activities.Where(a => r.Allows(a.Type)),
+        _ => null,
+    };
+
+    private void BuildPending()
+    {
+        var d = Store.Data;
+        var lk = Store.Lk;
+        var q = ScopeActivities();
         var items = q.Select(a =>
         {
             var subject = lk.Subject(a.SubjectId);
@@ -1016,17 +1029,83 @@ public sealed partial class TimetableViewModel : PageViewModel
         await AppServices.Main.RunAutoSchedule(new AutoScheduleOptions { OnlyActivities = new HashSet<Guid> { item.Model.Id } }, ask: false);
     }
 
+    /// <summary>„Repartizează": plasează automat toată sarcina nealocată a vizualizării (în „Toate …" — a tuturor coloanelor).</summary>
     [RelayCommand]
     private async Task AutoPlaceEntity()
     {
-        if (AppServices.Main == null || SelectedEntity == null) return;
-        var ids = Pending.Where(p => !p.IsComplete).Select(p => p.Model.Id).ToHashSet();
+        if (SelectedEntity == null) return;
+        await AutoPlace(ScopeActivities(), SelectedEntity.IsAll && FocusKey == null ? "această vizualizare" : FocusLabel.Length > 0 ? FocusLabel : SelectedEntity.Label);
+    }
+
+    /// <summary>Clic dreapta pe antetul unei coloane → „Repartizează automat": doar sarcina acelei grupe / acelui profesor.</summary>
+    public async Task AutoPlaceFor(EntityHeaderVM header)
+    {
+        var entity = Entities.FirstOrDefault(e => e.Key == header.Key && !e.IsAll)?.Model;
+        if (ActivitiesOf(entity) is { } activities) await AutoPlace(activities, header.Label);
+    }
+
+    private static async Task AutoPlace(IEnumerable<TeachingActivity> activities, string what)
+    {
+        if (AppServices.Main == null) return;
+        var lk = Store.Lk;
+        var ids = activities.Where(a => lk.PlacedHoursOf(a.Id) < a.HoursPerWeek).Select(a => a.Id).ToHashSet();
         if (ids.Count == 0)
         {
-            Toasts.Show("Nu există activități nealocate pentru această selecție.", ToastKind.Info);
+            Toasts.Show(Store.Data.Activities.Count == 0
+                ? "Sarcina didactică este goală — trageți disciplinele din paletă direct în tabel."
+                : $"Toată sarcina pentru {what} este deja în orar.", ToastKind.Info);
             return;
         }
         await AppServices.Main.RunAutoSchedule(new AutoScheduleOptions { OnlyActivities = ids }, ask: false);
+    }
+
+    /// <summary>Clic dreapta pe antetul unei coloane → „Golește": scoate din orar lecțiile acelei coloane (cele blocate rămân).</summary>
+    public void ClearFor(EntityHeaderVM header)
+    {
+        var entity = Entities.FirstOrDefault(e => e.Key == header.Key && !e.IsAll)?.Model;
+        if (entity == null) return;
+        var lessons = Store.Data.Lessons.Where(l => !l.Locked && DropPlanner.Concerns(l, entity)).ToList();
+        if (lessons.Count == 0)
+        {
+            Toasts.Show($"{header.Label}: nicio lecție în orar.", ToastKind.Info);
+            return;
+        }
+        var ids = lessons.Select(l => l.Id).ToHashSet();
+        Store.Mutate($"Golire orar {header.Label}", d =>
+        {
+            foreach (var l in d.Lessons.Where(x => ids.Contains(x.Id)).ToList()) d.Lessons.Remove(l);
+        });
+        Toasts.Show($"{header.Label}: {Ro.Count(lessons.Count, "lecție scoasă", "lecții scoase")} din orar.", ToastKind.Info, "Anulează", () => Store.Undo());
+    }
+
+    // ───────────────────────── Orar gol: repartizare dintr-un clic ─────────────────────────
+
+    private bool _autoBannerDismissed;
+    /// <summary>Tabelul „Toate …" gol, dar cu sarcină didactică: se propune repartizarea automată.</summary>
+    [ObservableProperty] private bool _showAutoBanner;
+    [ObservableProperty] private string _autoBannerText = "";
+
+    private void UpdateAutoBanner()
+    {
+        var d = Store.Data;
+        ShowAutoBanner = IsMatrix && !_autoBannerDismissed && d.Activities.Count > 0 && d.Lessons.Count == 0;
+        if (ShowAutoBanner)
+            AutoBannerText = $"Orarul este gol: {Ro.Count(d.Activities.Count, "activitate", "activități")} din sarcina didactică " +
+                             $"({d.Activities.Sum(a => a.HoursPerWeek)} ore/săpt.) așteaptă să fie puse.";
+    }
+
+    [RelayCommand]
+    private async Task AutoPlaceAll()
+    {
+        if (AppServices.Main != null) await AppServices.Main.AutoPlaceAllCommand.ExecuteAsync(null);
+    }
+
+    [RelayCommand]
+    private void DismissAutoBanner()
+    {
+        _autoBannerDismissed = true;
+        ShowAutoBanner = false;
+        if (HasLoad) Tab = PaletteTab.Load;
     }
 
     [RelayCommand]

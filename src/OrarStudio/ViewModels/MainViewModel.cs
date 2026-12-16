@@ -289,6 +289,43 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task AutoSchedule() => await RunAutoSchedule(null, ask: true);
 
+    /// <summary>
+    /// Repartizare automată dintr-un clic (fără dialog): toată sarcina nealocată se plasează fără conflicte —
+    /// profesor, grupă, auditoriu potrivit (tip, capacitate), doleanțe. Lecțiile existente rămân; Ctrl+Z anulează.
+    /// </summary>
+    [RelayCommand]
+    private async Task AutoPlaceAll()
+    {
+        if (Store.Data.Activities.Count == 0)
+        {
+            Toasts.Show("Sarcina didactică este goală: importați-o (Ctrl+I) sau puneți lecțiile direct în editor.", ToastKind.Info,
+                "Importă", () => ImportCommand.Execute(null), 8);
+            return;
+        }
+        await RunAutoSchedule(new AutoScheduleOptions(), ask: false);
+        if (CurrentPage != Timetable) Navigate(Timetable);
+    }
+
+    /// <summary>Înlocuiește proiectul curent cu datele FMI incluse în aplicație (orar gol); pas anulabil.</summary>
+    [RelayCommand]
+    private async Task LoadFacultyData()
+    {
+        var d = Store.Data;
+        if ((d.Lessons.Count > 0 || d.Activities.Count > 0) &&
+            !Dialogs.Confirm($"Datele {FacultyData.Title}",
+                "Se importă auditoriile, disciplinele, profesorii (cu doleanțe), grupele și sarcina didactică FMI; orarul rămâne gol.\n\n" +
+                $"Datele actuale ({Ro.Count(d.Lessons.Count, "lecție", "lecții")}, {Ro.Count(d.Activities.Count, "activitate", "activități")}) se înlocuiesc. Ctrl+Z anulează.",
+                "Importă datele FMI"))
+            return;
+        Dataset? fresh = null;
+        await RunBusy("Se importă datele facultății…", async () => fresh = await Task.Run(FacultyData.Create));
+        if (fresh == null) return;
+        Store.Mutate($"Datele {FacultyData.Title}", x => x.ReplaceContents(fresh));
+        Navigate(Dashboard);
+        Toasts.Show($"Datele {FacultyData.Title} sunt importate: {Ro.Count(fresh.Activities.Count, "activitate", "activități")} de plasat, orarul este gol.",
+            ToastKind.Success, "Repartizează automat", () => AutoPlaceAllCommand.Execute(null), 10);
+    }
+
     public async Task RunAutoSchedule(AutoScheduleOptions? options, bool ask)
     {
         if (ask || options == null)

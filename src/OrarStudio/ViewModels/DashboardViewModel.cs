@@ -50,6 +50,9 @@ public sealed partial class DashboardViewModel : PageViewModel
     [ObservableProperty] private bool _isEmpty;
     /// <summary>Grupele, profesorii, disciplinele și auditoriile există, orarul încă nu: se arată cum se face în editor.</summary>
     [ObservableProperty] private bool _isReadyToBuild;
+    /// <summary>Sarcina didactică este importată, orarul încă gol: repartizare automată dintr-un clic sau manual în editor.</summary>
+    [ObservableProperty] private bool _isLoadReady;
+    [ObservableProperty] private string _loadReadyText = "";
 
     public ObservableCollection<BarItem> DayBars { get; } = new();
     public ObservableCollection<BarItem> RoomBars { get; } = new();
@@ -66,6 +69,10 @@ public sealed partial class DashboardViewModel : PageViewModel
         bool noTimetable = d.Activities.Count == 0 && d.Lessons.Count == 0;
         IsEmpty = noTimetable && d.Groups.Count == 0;
         IsReadyToBuild = noTimetable && d.Groups.Count > 0;
+        IsLoadReady = d.Activities.Count > 0 && d.Lessons.Count == 0;
+        LoadReadyText = $"Sarcina didactică este importată: {Ro.Count(d.Activities.Count, "activitate", "activități")} " +
+                        $"({d.Activities.Sum(a => a.HoursPerWeek)} ore/săpt.) pentru {Ro.Count(d.Groups.Count, "grupă", "grupe")} și " +
+                        $"{Ro.Count(d.Teachers.Count, "profesor", "profesori")}, {Ro.Count(d.Rooms.Count, "auditoriu", "auditorii")}. Orarul este gol.";
         Groups = d.Groups.Count;
         Teachers = d.Teachers.Count;
         Rooms = d.Rooms.Count;

@@ -115,6 +115,27 @@ public static partial class LoadImporter
         return p;
     }
 
+    /// <summary>Citește fișiere aflate în memorie (ex. datele incluse în aplicație), în ordinea dată.</summary>
+    public static ImportPreview Parse(IEnumerable<(string FileName, byte[] Content)> files, ScheduleSettings? settings = null)
+    {
+        var p = new ImportPreview();
+        foreach (var (fileName, content) in files)
+        {
+            try
+            {
+                using var ms = new MemoryStream(content, writable: false);
+                ParseStream(ms, fileName, p, settings);
+            }
+            catch (Exception ex)
+            {
+                p.Messages.Add($"Eroare la citirea fișierului „{fileName}”: {ex.Message}");
+                Log.Error(ex, "Import " + fileName);
+            }
+        }
+        foreach (var row in p.Rows) Validate(row);
+        return p;
+    }
+
     public static void ParseStream(Stream stream, string fileName, ImportPreview p, ScheduleSettings? settings)
     {
         p.Files.Add(fileName);

@@ -42,6 +42,23 @@ public static class SnapshotRunner
 
             // editorul: alte perspective + o lecție selectată
             var store = AppServices.Store;
+
+            // orar gol cu sarcină didactică: repartizarea automată dintr-un clic
+            if (store.Data.Lessons.Count == 0 && store.Data.Activities.Count > 0)
+            {
+                main.Navigate(main.Timetable);
+                await Idle(500);
+                bool banner = main.Timetable.ShowAutoBanner;
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                await main.AutoPlaceAllCommand.ExecuteAsync(null);
+                long ms = watch.ElapsedMilliseconds;
+                await Idle(1500);
+                var lk = new Lookups(store.Data);
+                int incomplete = store.Data.Activities.Count(a => lk.PlacedHoursOf(a.Id) < a.HoursPerWeek);
+                report.AppendLine($"repartizare automată: mesaj în editor {(banner ? "da" : "NU")} → {store.Data.Lessons.Count} lecții în {ms} ms, " +
+                                  $"activități neplasate {incomplete}, conflicte {store.Report.Errors}, avertismente {store.Report.Warnings}, mesaj ascuns {(!main.Timetable.ShowAutoBanner ? "da" : "NU")}");
+                Capture(win, Path.Combine(dir, $"{i++:00}-repartizare-automata.png"));
+            }
             var teacher = store.Data.Teachers.OrderByDescending(t => store.Data.Lessons.Count(l => l.TeacherId == t.Id)).FirstOrDefault();
             if (teacher != null)
             {

@@ -381,6 +381,21 @@ public partial class TimetableView : UserControl
         else Vm.ToggleFocus(header);
     }
 
+    /// <summary>Clic dreapta pe antetul unei coloane: repartizare automată / golire doar pentru acea grupă / acel profesor.</summary>
+    private void EntityHeader_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: EntityHeaderVM header } fe || Vm == null) return;
+        e.Handled = true;
+        var menu = new ContextMenu();
+        if (Vm.Mode != ScheduleViewMode.Room)
+            menu.Items.Add(Item($"Repartizează automat sarcina — {header.Label}", "", () => _ = Vm.AutoPlaceFor(header)));
+        menu.Items.Add(Item($"Deschide doar {header.Label}", "", () => Vm.OpenEntity(header.Key), "dublu-clic"));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(Item($"Golește orarul — {header.Label}", "", () => Vm.ClearFor(header)));
+        menu.PlacementTarget = fe;
+        menu.IsOpen = true;
+    }
+
     // ───────────────────────── Meniul unei lecții ─────────────────────────
 
     private ContextMenu BuildLessonMenu(LessonCardVM card)

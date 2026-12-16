@@ -49,8 +49,17 @@ public partial class App : Application
         options.TryGetValue("--snapshot", out var snapshotDir);
         options.TryGetValue("--import", out var importSample);
 
+        // OrarStudio.exe --date-fmi <fișier.orar>: scrie proiectul cu datele FMI importate (orar gol) și se închide
+        if (options.TryGetValue("--date-fmi", out var fmiFile) && fmiFile.Length > 0)
+        {
+            try { AppPaths.WriteAllTextAtomic(Path.GetFullPath(fmiFile), Json.Serialize(FacultyData.Create())); }
+            catch (Exception ex) { Log.Error(ex, "--date-fmi"); }
+            Shutdown();
+            return;
+        }
+
         var store = AppServices.Store;
-        bool fresh = false;
+        bool fresh = false, facultyData = false;
         try
         {
             if (snapshotDir != null)
@@ -72,7 +81,12 @@ public partial class App : Application
             else if (snapshotDir == null && File.Exists(AppPaths.WorkspaceFile))
                 store.Load(DataStore.ReadFile(AppPaths.WorkspaceFile), null);
             else
-                fresh = true;   // prima pornire: proiect gol
+            {
+                // prima pornire: datele FMI (auditorii, discipline, profesori, grupe, sarcina didactică) se importă automat;
+                // orarul rămâne gol — profesorul îl repartizează automat sau îl face în editor
+                store.Load(FacultyData.Create(), null, saveNow: true);
+                facultyData = true;
+            }
         }
         catch (Exception ex)
         {
@@ -86,12 +100,19 @@ public partial class App : Application
         MainWindow = window;
         window.Show();
 
-        _ = StartAsync(main, fresh, snapshotDir, importSample);
+        _ = StartAsync(main, fresh, facultyData, snapshotDir, importSample);
     }
 
-    private static async Task StartAsync(MainViewModel main, bool fresh, string? snapshotDir, string? importSample)
+    private static async Task StartAsync(MainViewModel main, bool fresh, bool facultyData, string? snapshotDir, string? importSample)
     {
-        if (fresh && snapshotDir == null)
+        if (facultyData)
+        {
+            var d = AppServices.Store.Data;
+            AppServices.Toasts.Show($"Bun venit! Datele {FacultyData.Title} sunt importate: {Ro.Count(d.Groups.Count, "grupă", "grupe")}, " +
+                                    $"{Ro.Count(d.Teachers.Count, "profesor", "profesori")}, {Ro.Count(d.Activities.Count, "activitate", "activități")} de plasat. " +
+                                    "Orarul este gol.", ToastKind.Info, "Repartizează automat", () => main.AutoPlaceAllCommand.Execute(null), 12);
+        }
+        else if (fresh && snapshotDir == null)
             AppServices.Toasts.Show("Bun venit în Orar Studio! Începeți prin importul sarcinii didactice a departamentelor (.xlsx, .docx, .csv).",
                 ToastKind.Info, "Importă", () => main.ImportCommand.Execute(null), 10);
 

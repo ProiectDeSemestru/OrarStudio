@@ -14,7 +14,7 @@
     <Product>Orar Studio</Product>
     <AssemblyTitle>Orar Studio — planificator de orar universitar</AssemblyTitle>
     <Description>Aplicație desktop pentru elaborarea, verificarea, exportul și publicarea orarului universitar.</Description>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Copyright>© 2026 Orar Studio</Copyright>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- MVVMTK0042/0045: sugestii pentru proprietăți parțiale (nu sunt necesare în WPF) -->
@@ -37,6 +37,8 @@
     <EmbeddedResource Include="Web\**\*.*" LogicalName="Web/%(Filename)%(Extension)" />
     <Resource Include="Assets\app.ico" />
     <Resource Include="Assets\logo.png" />
+    <!-- datele FMI 2023–2024 (sem. I): se importă automat la prima pornire, cu orarul gol -->
+    <EmbeddedResource Include="Assets\DateFMI\*.*" LogicalName="DateFMI/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

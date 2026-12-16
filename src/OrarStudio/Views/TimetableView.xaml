@@ -236,7 +236,7 @@
         <!-- ─────────── Vizualizarea „Toate …": antetul coloanei, ziua, perechea ─────────── -->
         <DataTemplate DataType="{x:Type vm:EntityHeaderVM}">
             <Border x:Name="Head" Background="{DynamicResource Brush.SurfaceAlt}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,1,1"
-                    Padding="6,4" Cursor="Hand" Tag="{Binding}" ToolTip="{Binding Tooltip}" MouseLeftButtonDown="EntityHeader_MouseLeftButtonDown">
+                    Padding="6,4" Cursor="Hand" Tag="{Binding}" ToolTip="{Binding Tooltip}" MouseLeftButtonDown="EntityHeader_MouseLeftButtonDown" MouseRightButtonUp="EntityHeader_MouseRightButtonUp">
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock x:Name="HeadLabel" Text="{Binding Label}" FontWeight="Bold" FontSize="12.5" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource Brush.Text}"/>
@@ -668,8 +668,8 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Style="{StaticResource Btn.Ghost}" ui:Ui.Icon="&#xE945;" Content="Plasează" Command="{Binding AutoPlaceEntityCommand}"
-                            ToolTip="Plasează automat activitățile nealocate ale selecției curente"/>
+                    <Button Style="{StaticResource Btn.Ghost}" ui:Ui.Icon="&#xE945;" Content="Repartizează" Command="{Binding AutoPlaceEntityCommand}"
+                            ToolTip="Repartizare automată: pune în orar, fără conflicte, toată sarcina încă nealocată a selecției curente (Ctrl+Z anulează).&#x0a;O singură grupă / un profesor: clic dreapta pe antetul coloanei."/>
                     <Button Style="{StaticResource Btn.Icon}" ui:Ui.Icon="&#xE74D;" Command="{Binding ClearEntityCommand}"
                             ToolTip="Golește: scoate din orar lecțiile neblocate ale selecției curente" Margin="2,0,8,0"/>
                     <Button ui:Ui.Icon="&#xE8A5;" Content="PDF" Command="{Binding ExportPdfCommand}" ToolTip="Exportă orarul afișat în PDF"/>
@@ -789,6 +789,23 @@
                             <TextBlock Text="&#xE8F4;" Style="{StaticResource Icon}" FontSize="22" Foreground="{DynamicResource Brush.Accent}" HorizontalAlignment="Center"/>
                             <TextBlock Text="{Binding MatrixEmptyText}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,10,0,0" FontSize="13"
                                        LineHeight="20" Foreground="{DynamicResource Brush.AccentSoftText}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- orar gol, sarcina didactică importată: repartizare dintr-un clic sau manual, prin drag & drop -->
+                    <Border Grid.Row="1" Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" Padding="26,22" CornerRadius="14"
+                            Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Accent}" BorderThickness="1.5" MaxWidth="600"
+                            Effect="{StaticResource Shadow.Raised}" Visibility="{Binding ShowAutoBanner, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <TextBlock Text="&#xE945;" Style="{StaticResource Icon}" FontSize="26" Foreground="{DynamicResource Brush.Accent}" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{Binding AutoBannerText}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,10,0,0" FontSize="14" FontWeight="SemiBold"/>
+                            <TextBlock TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,0" Style="{StaticResource Text.Secondary}" LineHeight="19"
+                                       Text="Repartizarea automată pune toate lecțiile fără conflicte: profesori, grupe, auditorii potrivite (curs / seminar / laborator, capacitate) și doleanțele profesorilor. Apoi lecțiile se mută prin drag &amp; drop. Ctrl+Z anulează."/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0">
+                                <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE945;" Content="Repartizează automat tot orarul" Command="{Binding AutoPlaceAllCommand}"/>
+                                <Button Style="{StaticResource Btn.Ghost}" ui:Ui.Icon="&#xE7C9;" Content="Pun manual" Command="{Binding DismissAutoBannerCommand}" Margin="8,0,0,0"
+                                        ToolTip="Ascunde mesajul și deschide paleta „Sarcina”: trageți activitățile în tabel (dublu-clic = plasare automată)"/>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
                 </Grid>

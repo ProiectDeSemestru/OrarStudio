@@ -129,6 +129,9 @@
                         <TextBlock Text="Aveți deja un proiect salvat?" Style="{StaticResource Text.Muted}" VerticalAlignment="Center"/>
                         <Button Style="{StaticResource Btn.Ghost}" ui:Ui.Icon="&#xE838;" Content="Deschide un proiect (*.orar)…" Margin="8,0,0,0"
                                 Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                        <Button Style="{StaticResource Btn.Ghost}" ui:Ui.Icon="&#xE896;" Content="Importă datele FMI 2023–2024 (incluse)" Margin="8,0,0,0"
+                                ToolTip="Auditoriile, disciplinele, profesorii (cu doleanțe), grupele și sarcina didactică FMI, semestrul I; orarul rămâne gol"
+                                Command="{Binding DataContext.LoadFacultyDataCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
                     </StackPanel>
                 </StackPanel>
             </Border>
@@ -165,6 +168,59 @@
                                     </Border>
                                     <TextBlock Text="Profesorul și auditoriul" FontWeight="SemiBold" FontSize="14" Margin="0,10,0,4"/>
                                     <TextBlock Text="Trageți profesorul și auditoriul peste lecție. Suprapunerile și doleanțele se verifică pe loc: celulele se colorează în timpul tragerii."
+                                               Style="{StaticResource Text.Muted}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <Border Margin="8" Padding="16" CornerRadius="12" Background="{DynamicResource Brush.SurfaceAlt}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Bottom" HorizontalAlignment="Left" ui:Ui.Icon="&#xE896;" Content="Export &amp; publicare"
+                                        Margin="0,14,0,0" Command="{Binding DataContext.GoToCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="export"/>
+                                <StackPanel>
+                                    <Border Width="28" Height="28" CornerRadius="14" Background="{DynamicResource Brush.AccentSoft}" HorizontalAlignment="Left">
+                                        <TextBlock Text="3" FontWeight="Bold" Foreground="{DynamicResource Brush.Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock Text="Publicați orarul" FontWeight="SemiBold" FontSize="14" Margin="0,10,0,4"/>
+                                    <TextBlock Text="PDF pentru fiecare grupă și profesor, Excel, site web și panoul informativ de pe hol."
+                                               Style="{StaticResource Text.Muted}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </UniformGrid>
+                </StackPanel>
+            </Border>
+
+            <!-- ═════════ Sarcina importată, orarul gol: repartizare automată dintr-un clic ═════════ -->
+            <Border Style="{StaticResource Card.Shadow}" Margin="0,0,0,16" Padding="22,20"
+                    Visibility="{Binding IsLoadReady, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <TextBlock Text="Datele sunt importate — orarul se repartizează dintr-un clic" Style="{StaticResource Text.H3}" FontSize="16"/>
+                    <TextBlock Text="{Binding LoadReadyText}" Style="{StaticResource Text.Secondary}" Margin="0,2,0,12" TextWrapping="Wrap"/>
+                    <UniformGrid Columns="3" Margin="-8,0">
+                        <Border Margin="8" Padding="16" CornerRadius="12" Background="{DynamicResource Brush.SurfaceAlt}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Bottom" Style="{StaticResource Btn.Primary}" HorizontalAlignment="Left" ui:Ui.Icon="&#xE945;" Content="Repartizează automat"
+                                        Margin="0,14,0,0" Command="{Binding DataContext.AutoPlaceAllCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                <StackPanel>
+                                    <Border Width="28" Height="28" CornerRadius="14" Background="{DynamicResource Brush.AccentSoft}" HorizontalAlignment="Left">
+                                        <TextBlock Text="1" FontWeight="Bold" Foreground="{DynamicResource Brush.Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock Text="Repartizare automată" FontWeight="SemiBold" FontSize="14" Margin="0,10,0,4"/>
+                                    <TextBlock Text="Toate lecțiile se pun fără conflicte, într-o secundă: profesor, grupă, auditoriul potrivit (curs / seminar / laborator, capacitate) și doleanțele profesorilor. Ctrl+Z anulează."
+                                               Style="{StaticResource Text.Muted}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <Border Margin="8" Padding="16" CornerRadius="12" Background="{DynamicResource Brush.SurfaceAlt}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Bottom" HorizontalAlignment="Left" ui:Ui.Icon="&#xE787;" Content="Deschide editorul"
+                                        Margin="0,14,0,0" Command="{Binding DataContext.GoToCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="orar"/>
+                                <StackPanel>
+                                    <Border Width="28" Height="28" CornerRadius="14" Background="{DynamicResource Brush.AccentSoft}" HorizontalAlignment="Left">
+                                        <TextBlock Text="2" FontWeight="Bold" Foreground="{DynamicResource Brush.Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock Text="Ajustați în editor" FontWeight="SemiBold" FontSize="14" Margin="0,10,0,4"/>
+                                    <TextBlock Text="Mutați lecțiile prin drag &amp; drop în tabelul tuturor grupelor. Sau puneți-le manual: trageți activitatea din paleta „Sarcina” (dublu-clic = plasare automată); clic dreapta pe antetul unei grupe — repartizare doar pentru ea."
                                                Style="{StaticResource Text.Muted}" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </DockPanel>

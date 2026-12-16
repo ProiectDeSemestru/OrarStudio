@@ -22,8 +22,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- sarcina didactică reală a departamentelor, folosită pentru testarea importului și a generatorului -->
-    <None Include="TestData\**\*.*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- sarcina didactică reală a departamentelor (inclusă și în aplicație), folosită pentru testarea importului și a generatorului -->
+    <None Include="..\..\src\OrarStudio\Assets\DateFMI\*.*" Link="TestData\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
