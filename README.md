@@ -47,7 +47,7 @@ unei facultăți: **auditorii, discipline (obiecte), profesori, grupe și sarcin
 ## Pornire
 
 ### Varianta gata compilată
-Descărcați **`OrarStudio-1.3.0-win-x64.zip`** din [Releases](https://github.com/ProiectDeSemestru/OrarStudio/releases/latest),
+Descărcați **`OrarStudio-1.3.1-win-x64.zip`** din [Releases](https://github.com/ProiectDeSemestru/OrarStudio/releases/latest),
 dezarhivați și porniți `OrarStudio.exe` — un singur fișier, **nu necesită instalarea .NET** (Windows 10/11, x64).
 La prima pornire aplicația **importă automat datele FMI 2023–2024, semestrul I** (fișierele `DI_sem_1/3/5 … .xlsx` și `Date orar f-tea Mat&Inf … .docx`):
 auditoriile, disciplinele, profesorii cu doleanțe, grupele și sarcina didactică — **orarul rămâne gol**. Panoul de control și editorul oferă

@@ -1,6 +1,9 @@
 Planificator de orar universitar (C#, .NET 10, WPF) — auditorii, discipline, profesori, grupe și sarcina didactică.
 
-### Noutăți în 1.3
+### Noutăți în 1.3.1
+- **Tabelul nu mai „sare” după mutarea unei lecții**: când o lecție pe serie (un curs comun pentru mai multe grupe) este pusă sau mutată prin drag & drop în tabelul „Toate grupele”, tabelul rămâne pe loc dacă lecția se vede; se derulează doar dacă niciuna dintre celulele ei nu este pe ecran, și atunci la cea mai apropiată. Înainte sărea la prima grupă a seriei.
+
+### Din 1.3
 - **Drag & drop în tabelul „Toate grupele”, mai ușor**: mesajul „Orarul este gol” nu mai acoperă tabelul — este o bară îngustă deasupra lui, așa că activitățile se pot trage în orice celulă. La începutul tragerii, dacă celulele verzi nu se văd (coloana grupei este mai la dreapta), tabelul se derulează singur până la ele.
 - **Setări → „Datele demo”**: butonul „Importă datele demo” încarcă din nou datele FMI 2023–2024 incluse (auditorii, discipline, profesori cu doleanțe, grupe, sarcina didactică; orarul gol). La prima pornire se încarcă automat, ca până acum.
 - **Setări → „Ștergerea datelor”**: „Golește orarul” (doar lecțiile), „Șterge sarcina didactică” (activitățile și orarul) sau „Șterge toate datele” (rămân doar setările) — fiecare cu confirmare și cu anulare (Ctrl+Z sau „Anulează” din notificare).
