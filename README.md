@@ -16,7 +16,7 @@ unei facultăți: **auditorii, discipline (obiecte), profesori, grupe și sarcin
 | **Auditorii, obiecte, profesori** | Pagini dedicate (listă + formular): auditorii cu categorie, capacitate, destinație (curs / seminar / laborator), dotări; discipline cu abreviere, culoare, evaluare; profesori cu titlu, departament și **doleanțe** (intervale indisponibile); grupe cu subgrupe. |
 | **Informații despre auditorii (unde se fac laboratoare, seminare/cursuri)** | Fiecare sală are bife „Cursuri / Seminare / Laboratoare”, capacitate, nr. de calculatoare, proiector, tablă. Verificarea conflictelor avertizează la sală nepotrivită sau prea mică; generatorul alege sala potrivită automat. |
 | **Fișiere-exemplu** | Importul citește direct fișierele departamentelor: `DI_sem_1/3/5_Date pentru orar_2023-2024.xlsx` și `Date orar f-tea Mat&Inf … .docx` (plus CSV). Previzualizare editabilă, avertismente (grupe noi/greșeli de tipar), detectarea doleanțelor din text („Miercuri 13:00–15:00…” → miercuri, perechea IV). Fișierele FMI 2023–2024 sunt **incluse în aplicație** (`src/OrarStudio/Assets/DateFMI`): la prima pornire se importă automat (309 activități, 63 de discipline, 61 de profesori cu doleanțe, 30 de grupe, 21 de auditorii), cu orarul gol; aceleași fișiere sunt datele de test pentru import și generator. |
-| **Redactor manual dar flexibil (datele se transferă în tabelul orar)** | Editorul se deschide întotdeauna pe tabelul întreg — **Toate grupele** (zi × pereche × grupe) / **Toți profesorii** / **Toate auditoriile**, nu pe prima grupă — cu o **paletă** alături: discipline (**C** / **S** / **L**), profesori, auditorii și, dacă a fost importată, sarcina didactică — totul se **trage în tabel**. Tabelul creează doar celulele vizibile pe ecran, așa că se deschide și se derulează imediat, iar o lecție trasă apare instantaneu, oricâte grupe ar fi. Disciplina trasă în celula grupei creează lecția (profesorul se ia din sarcina didactică, sala se alege automat; același curs la mai multe grupe în același interval devine curs comun); profesorul sau auditoriul tras peste o lecție i se atribuie. Celulele se colorează în timp real: verde = liber, galben = înlocuiește o lecție / doleanță / fără sală potrivită, roșu = conflict. Lecțiile se mută, se schimbă între ele (lecție peste lecție), trec la altă grupă (în coloana ei), se copiază (Ctrl), se scot din orar (în paletă sau Del). Grupele, disciplinele, profesorii și auditoriile noi se adaugă direct din editor. Se poate lucra și pe o singură grupă / un profesor / un auditoriu sau pe **toți profesorii / toate auditoriile**. |
+| **Redactor manual dar flexibil (datele se transferă în tabelul orar)** | Editorul se deschide întotdeauna pe tabelul întreg — **Toate grupele** (zi × pereche × grupe) / **Toți profesorii** / **Toate auditoriile**, nu pe prima grupă — cu o **paletă** alături: discipline (**C** / **S** / **L**), profesori, auditorii și, dacă a fost importată, sarcina didactică — totul se **trage în tabel**. Tabelul creează doar celulele vizibile pe ecran, așa că se deschide și se derulează imediat, iar o lecție trasă apare instantaneu, oricâte grupe ar fi. Disciplina trasă în celula grupei creează lecția (profesorul se ia din sarcina didactică, sala se alege automat; același curs la mai multe grupe în același interval devine curs comun); profesorul sau auditoriul tras peste o lecție i se atribuie. Celulele se colorează în timp real: verde = liber, galben = înlocuiește o lecție / doleanță / fără sală potrivită, roșu = conflict; dacă celulele verzi sunt în afara ecranului (coloana grupei e mai la dreapta), tabelul se derulează singur până la ele la începutul tragerii. Lecțiile se mută, se schimbă între ele (lecție peste lecție), trec la altă grupă (în coloana ei), se copiază (Ctrl), se scot din orar (în paletă sau Del). Grupele, disciplinele, profesorii și auditoriile noi se adaugă direct din editor. Se poate lucra și pe o singură grupă / un profesor / un auditoriu sau pe **toți profesorii / toate auditoriile**. |
 | **Orar flexibil, cu posibilitatea schimbării** | Săptămâni **pare / impare** („fracții”), **subgrupe** în paralel, cursuri pe **serii** (mai multe grupe), perechi și zile configurabile, blocarea lecțiilor, **Undo / Redo** (Ctrl+Z / Ctrl+Y, până la 80 de pași), salvare automată, generare automată (completare sau regenerare). |
 | **Export (PDF etc.)** | PDF (grupă / profesor / auditoriu / toate / orarul general A3, cu previzualizare), Excel (orar general + foaie pe grupă + liste), CSV, iCalendar (.ics) pentru telefon, JSON, site static. |
 | **Publicare pe website prin API** | Server **ASP.NET Core** integrat: API REST JSON (CORS deschis), site public al orarului (responsiv, încorporabil prin iframe), PDF/iCal la cerere, documentație la `/docs`; plus publicare „push” (POST JSON + token) către site-ul facultății. |
@@ -47,12 +47,13 @@ unei facultăți: **auditorii, discipline (obiecte), profesori, grupe și sarcin
 ## Pornire
 
 ### Varianta gata compilată
-Descărcați **`OrarStudio-1.2.0-win-x64.zip`** din [Releases](https://github.com/ProiectDeSemestru/OrarStudio/releases/latest),
+Descărcați **`OrarStudio-1.3.0-win-x64.zip`** din [Releases](https://github.com/ProiectDeSemestru/OrarStudio/releases/latest),
 dezarhivați și porniți `OrarStudio.exe` — un singur fișier, **nu necesită instalarea .NET** (Windows 10/11, x64).
 La prima pornire aplicația **importă automat datele FMI 2023–2024, semestrul I** (fișierele `DI_sem_1/3/5 … .xlsx` și `Date orar f-tea Mat&Inf … .docx`):
 auditoriile, disciplinele, profesorii cu doleanțe, grupele și sarcina didactică — **orarul rămâne gol**. Panoul de control și editorul oferă
 **„Repartizează automat”**: un clic pune toate cele 364 de lecții fără conflicte (sub o secundă), apoi orarul se ajustează prin drag & drop;
-sau lecțiile se pun manual, din paleta editorului. Datele se pot reimporta oricând din meniul „…” → „Datele FMI 2023–2024 (orar gol)”;
+sau lecțiile se pun manual, din paleta editorului. Datele se pot reimporta oricând: **Setări → „Importă datele demo”** sau meniul „…” → „Datele FMI 2023–2024 (orar gol)”;
+în **Setări → „Ștergerea datelor”** se golește doar orarul, se șterge sarcina didactică sau tot proiectul (cu confirmare; Ctrl+Z anulează);
 `OrarStudio.exe --date-fmi <fișier.orar>` scrie același proiect într-un fișier.
 
 ### Din codul sursă
@@ -67,7 +68,8 @@ dotnet publish src\OrarStudio -c Release -r win-x64 --self-contained -p:PublishS
 
 Opțiuni de linie de comandă: `OrarStudio.exe <fișier.orar>` deschide un proiect;
 `OrarStudio.exe <fișier.orar> --snapshot <dosar> [--import <fișier>]` (diagnostic) salvează capturi ale tuturor ecranelor,
-pe o copie a proiectului, și testează API-ul.
+pe o copie a proiectului, și testează API-ul, ștergerea datelor și importul demo; cu `--dragtest` în loc de capturi face drag & drop
+cu mouse-ul real al sistemului (paletă → tabel, mutarea unei lecții, orarul unei grupe) și verifică lecțiile rezultate.
 
 ---
 

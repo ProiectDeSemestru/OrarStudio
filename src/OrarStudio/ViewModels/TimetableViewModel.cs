@@ -1090,7 +1090,7 @@ public sealed partial class TimetableViewModel : PageViewModel
         var d = Store.Data;
         ShowAutoBanner = IsMatrix && !_autoBannerDismissed && d.Activities.Count > 0 && d.Lessons.Count == 0;
         if (ShowAutoBanner)
-            AutoBannerText = $"Orarul este gol: {Ro.Count(d.Activities.Count, "activitate", "activități")} din sarcina didactică " +
+            AutoBannerText = $"Orarul este gol: {Ro.Count(d.Activities.Count, "activitate", "activități")} " +
                              $"({d.Activities.Sum(a => a.HoursPerWeek)} ore/săpt.) așteaptă să fie puse.";
     }
 

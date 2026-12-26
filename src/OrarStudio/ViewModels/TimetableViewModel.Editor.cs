@@ -561,6 +561,17 @@ public sealed partial class TimetableViewModel
         _ => "Verde = liber · galben = fără sală potrivită / doleanță · roșu = profesorul sau grupa sunt ocupați",
     };
 
+    /// <summary>
+    /// În timpul tragerii: celulele tabelului „Toate …" în care se poate elibera — verzi (dacă nu există, galbene).
+    /// Editorul derulează tabelul la ele când niciuna nu se vede (de ex. coloana grupei este mai la dreapta).
+    /// </summary>
+    public IReadOnlyList<CellVM> MatrixDropTargets()
+    {
+        if (!IsMatrix || !IsDragging) return Array.Empty<CellVM>();
+        var ok = _matrixCells.Where(c => c.DropState == DropState.Ok).ToList();
+        return ok.Count > 0 ? ok : _matrixCells.Where(c => c.DropState == DropState.Warn).ToList();
+    }
+
     public void EndDrag()
     {
         IsDragging = false;

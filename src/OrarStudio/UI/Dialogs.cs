@@ -26,8 +26,11 @@ public static class Dialogs
         finally { main?.SetDimmed(false); }
     }
 
+    /// <summary>Doar pentru autotestul aplicației (<c>--snapshot</c>): răspunsul dat confirmărilor, fără a le afișa.</summary>
+    internal static bool? AutoAnswer { get; set; }
+
     public static bool Confirm(string title, string message, string ok = "Da", string cancel = "Anulează", bool danger = false) =>
-        ShowModal(new MessageWindow(title, message, ok, cancel, danger ? MessageKind.Danger : MessageKind.Question)) == true;
+        AutoAnswer ?? ShowModal(new MessageWindow(title, message, ok, cancel, danger ? MessageKind.Danger : MessageKind.Question)) == true;
 
     public static void Info(string title, string message) =>
         ShowModal(new MessageWindow(title, message, "Am înțeles", null, MessageKind.Info));

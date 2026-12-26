@@ -171,6 +171,7 @@ public partial class TimetableView : UserControl
         try
         {
             Vm.BeginDrag(payload);
+            RevealDropTargets(payload);
             if (payload is LessonCardVM) RemoveZone.Visibility = Visibility.Visible;
             _layer = AdornerLayer.GetAdornerLayer(RootGrid);
             if (_layer != null)
@@ -199,6 +200,31 @@ public partial class TimetableView : UserControl
             _dragging = false;
             Vm.EndDrag();
         }
+    }
+
+    /// <summary>
+    /// Începutul tragerii în tabelul „Toate …": dacă nicio celulă verde nu se vede (coloana grupei activității
+    /// este în afara ecranului), tabelul se derulează până la cea mai apropiată — utilizatorul vede imediat unde poate elibera.
+    /// Lecțiile din tabel nu derulează: coloana lor se vede deja (și elementul tras rămâne pe loc).
+    /// </summary>
+    private void RevealDropTargets(object payload)
+    {
+        if (Vm == null || !Vm.IsMatrix || payload is LessonCardVM) return;
+        var sv = MatrixScroll;
+        if (sv == null || sv.ViewportWidth <= 0 || sv.ViewportHeight <= 0) return;
+        var targets = Vm.MatrixDropTargets();
+        if (targets.Count == 0) return;
+        double w = Vm.MatrixCellWidth, h = Vm.MatrixCellHeight;
+        double left = sv.HorizontalOffset, top = sv.VerticalOffset;
+        double right = left + sv.ViewportWidth, bottom = top + sv.ViewportHeight;
+        bool Visible(CellVM c) => c.Col * w >= left - 1 && (c.Col + 1) * w <= right + 1 && c.Row * h >= top - 1 && (c.Row + 1) * h <= bottom + 1;
+        if (targets.Any(Visible)) return;
+        // cea mai apropiată de ce se vede acum: mai întâi coloana, apoi rândul
+        double cx = (left + right) / 2, cy = (top + bottom) / 2;
+        var best = targets.MinBy(c => Math.Abs((c.Col + 0.5) * w - cx) + 0.25 * Math.Abs((c.Row + 0.5) * h - cy))!;
+        double x = best.Col * w, y = best.Row * h;
+        if (x < left || x + w > right) sv.ScrollToHorizontalOffset(Math.Max(0, x - (sv.ViewportWidth - w) / 2));
+        if (y < top || y + h > bottom) sv.ScrollToVerticalOffset(Math.Max(0, y - (sv.ViewportHeight - h) / 2));
     }
 
     private Brush Res(string key) => (Brush)FindResource(key);

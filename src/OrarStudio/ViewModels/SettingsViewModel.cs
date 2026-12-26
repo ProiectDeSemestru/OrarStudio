@@ -9,7 +9,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 {
     public override string Title => "Setări";
     public override string Icon => "";
-    public override string Subtitle => "Instituția, semestrul, perechile, aspectul aplicației și fișierul de date";
+    public override string Subtitle => "Instituția, semestrul, perechile, aspectul aplicației, fișierul de date, datele demo și ștergerea datelor";
 
     [ObservableProperty] private ScheduleSettings? _draft;
     [ObservableProperty] private string? _error;
@@ -31,6 +31,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         DataInfo = Store.LastSaved is DateTime t
             ? $"Salvare automată activă · ultima salvare la {t:HH:mm:ss}"
             : "Salvare automată activă";
+        RefreshCounts();
     }
 
     partial void OnIsDarkChanged(bool value)
@@ -120,5 +121,94 @@ public sealed partial class SettingsViewModel : PageViewModel
         var path = Store.EffectivePath;
         if (File.Exists(path)) Dialogs.ShowInFolder(path);
         else Dialogs.OpenPath(Path.GetDirectoryName(path) ?? AppPaths.DataDir);
+    }
+
+    // ───────────────────────── Datele demonstrative (FMI) și ștergerea datelor ─────────────────────────
+
+    [ObservableProperty] private string _dataCounts = "";
+    [ObservableProperty] private bool _hasLessons;
+    [ObservableProperty] private bool _hasLoad;
+    [ObservableProperty] private bool _hasData;
+
+    public string DemoTitle => FacultyData.Title;
+
+    /// <summary>Fișierele facultății incluse în aplicație (din ele se importă datele demonstrative).</summary>
+    public string DemoFiles { get; } = string.Join("\n", FacultyData.Files.Select(f => "•  " + f));
+
+    private void RefreshCounts()
+    {
+        var d = Store.Data;
+        HasLessons = d.Lessons.Count > 0;
+        HasLoad = d.Activities.Count > 0;
+        HasData = HasLessons || HasLoad || d.Groups.Count + d.Teachers.Count + d.Subjects.Count + d.Rooms.Count > 0;
+        DataCounts = HasData
+            ? string.Join(" · ", Ro.Count(d.Lessons.Count, "lecție", "lecții"), Ro.Count(d.Activities.Count, "activitate", "activități"),
+                Ro.Count(d.Groups.Count, "grupă", "grupe"), Ro.Count(d.Teachers.Count, "profesor", "profesori"),
+                Ro.Count(d.Subjects.Count, "disciplină", "discipline"), Ro.Count(d.Rooms.Count, "auditoriu", "auditorii"))
+            : "Proiectul este gol.";
+    }
+
+    /// <summary>Importă datele FMI incluse (auditorii, discipline, profesori cu doleanțe, grupe, sarcina didactică) — orarul rămâne gol.</summary>
+    [RelayCommand]
+    private async Task ImportDemo()
+    {
+        if (AppServices.Main != null) await AppServices.Main.LoadFacultyDataCommand.ExecuteAsync(null);
+    }
+
+    /// <summary>Șterge doar lecțiile: sarcina didactică și resursele rămân (orarul se repartizează din nou dintr-un clic).</summary>
+    [RelayCommand]
+    private void ClearTimetable()
+    {
+        int n = Store.Data.Lessons.Count;
+        if (n == 0) { Toasts.Show("Orarul este deja gol.", ToastKind.Info); return; }
+        if (!Dialogs.Confirm("Golirea orarului",
+                $"Se șterg toate cele {Ro.Count(n, "lecție", "lecții")} din orar, inclusiv cele blocate.\n\n" +
+                "Sarcina didactică, grupele, profesorii, disciplinele și auditoriile rămân — orarul se poate repartiza din nou dintr-un clic. Ctrl+Z anulează.",
+                "Golește orarul", danger: true))
+            return;
+        Store.Mutate("Golirea orarului", d => d.Lessons.Clear());
+        Toasts.Show($"Orarul a fost golit ({Ro.Count(n, "lecție ștearsă", "lecții șterse")}).", ToastKind.Success, "Anulează", () => Store.Undo(), 8);
+    }
+
+    /// <summary>Șterge sarcina didactică și orarul construit din ea; grupele, profesorii, disciplinele și auditoriile rămân.</summary>
+    [RelayCommand]
+    private void ClearLoad()
+    {
+        var d0 = Store.Data;
+        int acts = d0.Activities.Count, lessons = d0.Lessons.Count;
+        if (acts == 0 && lessons == 0) { Toasts.Show("Nu există sarcină didactică.", ToastKind.Info); return; }
+        if (!Dialogs.Confirm("Ștergerea sarcinii didactice",
+                $"Se șterg sarcina didactică ({Ro.Count(acts, "activitate", "activități")}) și orarul ({Ro.Count(lessons, "lecție", "lecții")}).\n\n" +
+                "Grupele, profesorii (cu doleanțele lor), disciplinele și auditoriile rămân. Ctrl+Z anulează.",
+                "Șterge sarcina", danger: true))
+            return;
+        Store.Mutate("Ștergerea sarcinii didactice", d =>
+        {
+            d.Lessons.Clear();
+            d.Activities.Clear();
+        });
+        Toasts.Show("Sarcina didactică și orarul au fost șterse.", ToastKind.Success, "Anulează", () => Store.Undo(), 8);
+    }
+
+    /// <summary>Șterge tot conținutul proiectului (setările — instituția, semestrul, perechile — rămân).</summary>
+    [RelayCommand]
+    private void ClearAll()
+    {
+        if (!HasData) { Toasts.Show("Proiectul este deja gol.", ToastKind.Info); return; }
+        if (!Dialogs.Confirm("Ștergerea tuturor datelor",
+                $"Se șterg toate datele proiectului: {DataCounts}.\n\n" +
+                "Rămân doar setările (instituția, semestrul, perechile). Datele FMI se pot importa din nou oricând (butonul „Importă datele demo”). Ctrl+Z anulează.",
+                "Șterge tot", danger: true))
+            return;
+        Store.Mutate("Ștergerea tuturor datelor", d =>
+        {
+            d.Lessons.Clear();
+            d.Activities.Clear();
+            d.Groups.Clear();
+            d.Teachers.Clear();
+            d.Subjects.Clear();
+            d.Rooms.Clear();
+        });
+        Toasts.Show("Toate datele au fost șterse.", ToastKind.Success, "Anulează", () => Store.Undo(), 10);
     }
 }

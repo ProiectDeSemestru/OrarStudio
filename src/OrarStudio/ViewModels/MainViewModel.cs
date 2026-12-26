@@ -311,10 +311,12 @@ public sealed partial class MainViewModel : ObservableObject
     private async Task LoadFacultyData()
     {
         var d = Store.Data;
-        if ((d.Lessons.Count > 0 || d.Activities.Count > 0) &&
+        bool hasData = d.Lessons.Count + d.Activities.Count + d.Groups.Count + d.Teachers.Count + d.Subjects.Count + d.Rooms.Count > 0;
+        if (hasData &&
             !Dialogs.Confirm($"Datele {FacultyData.Title}",
                 "Se importă auditoriile, disciplinele, profesorii (cu doleanțe), grupele și sarcina didactică FMI; orarul rămâne gol.\n\n" +
-                $"Datele actuale ({Ro.Count(d.Lessons.Count, "lecție", "lecții")}, {Ro.Count(d.Activities.Count, "activitate", "activități")}) se înlocuiesc. Ctrl+Z anulează.",
+                $"Datele actuale ({Ro.Count(d.Lessons.Count, "lecție", "lecții")}, {Ro.Count(d.Activities.Count, "activitate", "activități")}, " +
+                $"{Ro.Count(d.Groups.Count, "grupă", "grupe")}, {Ro.Count(d.Rooms.Count, "auditoriu", "auditorii")}) se înlocuiesc. Ctrl+Z anulează.",
                 "Importă datele FMI"))
             return;
         Dataset? fresh = null;

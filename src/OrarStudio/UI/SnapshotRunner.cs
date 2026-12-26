@@ -373,6 +373,47 @@ public static class SnapshotRunner
             }
             else report.AppendLine("API: nu a pornit");
 
+            // Setări: ștergerea datelor (trei niveluri, fiecare anulat apoi cu Ctrl+Z) și importul datelor demo
+            {
+                var sp = main.SettingsPage;
+                var dd = store.Data;
+                main.Navigate(sp);
+                await Idle(600);
+                Capture(win, Path.Combine(dir, $"{i++:00}-setari-date.png"));
+                int lessons0 = dd.Lessons.Count, acts0 = dd.Activities.Count, groups0 = dd.Groups.Count, rooms0 = dd.Rooms.Count;
+                var sb = new StringBuilder("setări: ");
+                Dialogs.AutoAnswer = true;
+                try
+                {
+                    sp.ClearTimetableCommand.Execute(null);
+                    sb.Append($"golește orarul {lessons0} → {dd.Lessons.Count} (sarcina {dd.Activities.Count}) → Ctrl+Z ");
+                    store.Undo();
+                    sb.Append($"{dd.Lessons.Count} · ");
+
+                    sp.ClearLoadCommand.Execute(null);
+                    sb.Append($"șterge sarcina {acts0} → {dd.Activities.Count} (lecții {dd.Lessons.Count}, grupe {dd.Groups.Count}) → Ctrl+Z ");
+                    store.Undo();
+                    sb.Append($"{dd.Activities.Count} · ");
+
+                    sp.ClearAllCommand.Execute(null);
+                    await Idle(500);
+                    sb.Append($"șterge tot → {dd.Lessons.Count + dd.Activities.Count + dd.Groups.Count + dd.Teachers.Count + dd.Subjects.Count + dd.Rooms.Count} elemente · ");
+                    Capture(win, Path.Combine(dir, $"{i++:00}-setari-proiect-gol.png"));
+
+                    await sp.ImportDemoCommand.ExecuteAsync(null);
+                    await Idle(700);
+                    sb.Append($"import demo → {dd.Activities.Count} activități, {dd.Groups.Count} grupe, {dd.Teachers.Count} profesori, {dd.Rooms.Count} auditorii, {dd.Lessons.Count} lecții · ");
+                    Capture(win, Path.Combine(dir, $"{i++:00}-dupa-import-demo.png"));
+
+                    store.Undo();
+                    store.Undo();
+                    bool restored = dd.Lessons.Count == lessons0 && dd.Activities.Count == acts0 && dd.Groups.Count == groups0 && dd.Rooms.Count == rooms0;
+                    sb.Append($"Ctrl+Z ×2 → {dd.Lessons.Count} lecții, {dd.Activities.Count} activități: {(restored ? "restaurat" : "NU s-a restaurat")}");
+                }
+                finally { Dialogs.AutoAnswer = null; }
+                report.AppendLine(sb.ToString());
+            }
+
             report.AppendLine($"lecții: {store.Data.Lessons.Count}, conflicte: {store.Report.Errors}, avertismente: {store.Report.Warnings}");
             report.AppendLine("OK");
         }

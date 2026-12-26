@@ -94,6 +94,79 @@
             <StackPanel Grid.Column="2">
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
+                        <TextBlock Text="Datele proiectului" Style="{StaticResource Text.H3}" Margin="0,0,0,4"/>
+                        <TextBlock Text="{Binding DataInfo}" Style="{StaticResource Text.Muted}"/>
+                        <TextBox Text="{Binding DataPath, Mode=OneWay}" IsReadOnly="True" Margin="0,10,0,0" FontSize="12"/>
+                        <WrapPanel Margin="0,12,0,0">
+                            <Button ui:Ui.Icon="&#xE838;" Content="Arată fișierul" Command="{Binding OpenDataFolderCommand}" Margin="0,0,8,8"/>
+                            <Button ui:Ui.Icon="&#xE74E;" Content="Salvează ca…" Command="{Binding DataContext.SaveAsCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,8,8"/>
+                            <Button ui:Ui.Icon="&#xE8E5;" Content="Deschide…" Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,8,8"/>
+                            <Button ui:Ui.Icon="&#xE8F4;" Content="Proiect nou…" Command="{Binding DataContext.NewProjectCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,8,8"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- datele demonstrative: fișierele facultății incluse în aplicație -->
+                <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <TextBlock Text="&#xE8B5;" Style="{StaticResource Icon}" FontSize="16" Foreground="{DynamicResource Brush.Accent}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Style="{StaticResource Text.H3}" VerticalAlignment="Center">
+                                <Run Text="Datele demo — "/><Run Text="{Binding DemoTitle, Mode=OneWay}"/>
+                            </TextBlock>
+                        </StackPanel>
+                        <TextBlock TextWrapping="Wrap" Style="{StaticResource Text.Secondary}" LineHeight="19"
+                                   Text="Auditoriile Blocului IV (21), disciplinele, profesorii cu doleanțele lor, grupele și sarcina didactică — din fișierele facultății incluse în aplicație. Orarul rămâne gol: apoi „Repartizează automat” îl construiește dintr-un clic."/>
+                        <TextBlock Text="{Binding DemoFiles}" Style="{StaticResource Text.Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" LineHeight="18"/>
+                        <Border Background="{DynamicResource Brush.AccentSoft}" CornerRadius="8" Padding="10,7" Margin="0,10,0,0">
+                            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Brush.AccentSoftText}" FontSize="12.5"
+                                       Text="Automat: la prima pornire a aplicației (fără proiect deschis) aceste date se încarcă singure."/>
+                        </Border>
+                        <WrapPanel Margin="0,12,0,0">
+                            <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE8B5;" Content="Importă datele demo" Command="{Binding ImportDemoCommand}"
+                                    ToolTip="Înlocuiește datele proiectului cu datele FMI (cu confirmare; Ctrl+Z anulează)"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- ștergerea datelor: trei niveluri, fiecare cu confirmare și cu anulare (Ctrl+Z) -->
+                <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="16" Foreground="{DynamicResource Brush.Danger}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Text="Ștergerea datelor" Style="{StaticResource Text.H3}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding DataCounts}" Style="{StaticResource Text.Muted}" TextWrapping="Wrap"/>
+                        <Grid Margin="0,12,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" MinWidth="236"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Button Style="{StaticResource Btn.Danger}" ui:Ui.Icon="&#xE894;" Content="Golește orarul" Command="{Binding ClearTimetableCommand}"
+                                    IsEnabled="{Binding HasLessons}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,0,12,8"/>
+                            <TextBlock Grid.Column="1" Text="Doar lecțiile. Sarcina didactică și resursele rămân — orarul se repartizează din nou dintr-un clic."
+                                       Style="{StaticResource Text.Muted}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                            <Button Grid.Row="1" Style="{StaticResource Btn.Danger}" ui:Ui.Icon="&#xE74D;" Content="Șterge sarcina didactică" Command="{Binding ClearLoadCommand}"
+                                    IsEnabled="{Binding HasLoad}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,0,12,8"/>
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="Activitățile și orarul. Grupele, profesorii, disciplinele și auditoriile rămân."
+                                       Style="{StaticResource Text.Muted}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                            <Button Grid.Row="2" Style="{StaticResource Btn.Danger}" ui:Ui.Icon="&#xE7BA;" Content="Șterge toate datele" Command="{Binding ClearAllCommand}"
+                                    IsEnabled="{Binding HasData}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,0,12,0"/>
+                            <TextBlock Grid.Row="2" Grid.Column="1" Text="Tot: lecții, sarcină, grupe, profesori, discipline, auditorii. Rămân doar setările."
+                                       Style="{StaticResource Text.Muted}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        </Grid>
+                        <TextBlock Text="Fiecare ștergere cere confirmare și se poate anula: Ctrl+Z sau „Anulează” din notificare."
+                                   Style="{StaticResource Text.Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                    <StackPanel>
                         <DockPanel Margin="0,0,0,12">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                                 <Button Style="{StaticResource Btn.Ghost}" Content="Valori implicite" Command="{Binding DefaultSlotsCommand}" Padding="8,4" MinHeight="30"/>
@@ -136,20 +209,6 @@
                         <ToggleButton Style="{StaticResource Switch}" IsChecked="{Binding IsDark}" Content="Temă întunecată" Margin="0,0,0,10"/>
                         <ToggleButton Style="{StaticResource Switch}" IsChecked="{Binding ColorBySubject}" Content="Colorare după disciplină (bara din stânga cartonașelor)"/>
                         <TextBlock Text="Implicit, culoarea indică tipul lecției: curs, seminar sau laborator." Style="{StaticResource Text.Muted}" Margin="0,6,0,0"/>
-                    </StackPanel>
-                </Border>
-
-                <Border Style="{StaticResource Card}" Margin="0,16,0,0">
-                    <StackPanel>
-                        <TextBlock Text="Datele proiectului" Style="{StaticResource Text.H3}" Margin="0,0,0,4"/>
-                        <TextBlock Text="{Binding DataInfo}" Style="{StaticResource Text.Muted}"/>
-                        <TextBox Text="{Binding DataPath, Mode=OneWay}" IsReadOnly="True" Margin="0,10,0,0" FontSize="12"/>
-                        <WrapPanel Margin="0,12,0,0">
-                            <Button ui:Ui.Icon="&#xE838;" Content="Arată fișierul" Command="{Binding OpenDataFolderCommand}" Margin="0,0,8,8"/>
-                            <Button ui:Ui.Icon="&#xE74E;" Content="Salvează ca…" Command="{Binding DataContext.SaveAsCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,8,8"/>
-                            <Button ui:Ui.Icon="&#xE8E5;" Content="Deschide…" Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,8,8"/>
-                            <Button ui:Ui.Icon="&#xE8F4;" Content="Proiect nou…" Command="{Binding DataContext.NewProjectCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,8,8"/>
-                        </WrapPanel>
                     </StackPanel>
                 </Border>
             </StackPanel>

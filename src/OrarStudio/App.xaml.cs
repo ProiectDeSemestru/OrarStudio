@@ -100,10 +100,10 @@ public partial class App : Application
         MainWindow = window;
         window.Show();
 
-        _ = StartAsync(main, fresh, facultyData, snapshotDir, importSample);
+        _ = StartAsync(main, fresh, facultyData, snapshotDir, importSample, options.ContainsKey("--dragtest"));
     }
 
-    private static async Task StartAsync(MainViewModel main, bool fresh, bool facultyData, string? snapshotDir, string? importSample)
+    private static async Task StartAsync(MainViewModel main, bool fresh, bool facultyData, string? snapshotDir, string? importSample, bool dragTest)
     {
         if (facultyData)
         {
@@ -120,7 +120,10 @@ public partial class App : Application
         if (settings.ApiAutoStart && snapshotDir == null)
             await AppServices.Api.StartAsync(settings.ApiPort, settings.ApiLan);
 
-        if (snapshotDir != null)
+        // --snapshot <dosar> --dragtest: drag & drop cu mouse-ul real (în locul capturilor)
+        if (snapshotDir != null && dragTest)
+            await RealInputTest.RunAsync(main, snapshotDir);
+        else if (snapshotDir != null)
             await SnapshotRunner.RunAsync(main, snapshotDir, importSample);
     }
 
