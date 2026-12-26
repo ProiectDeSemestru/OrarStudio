@@ -733,20 +733,21 @@ public sealed partial class TimetableViewModel : PageViewModel
 
     private void SelectLessonById(Guid id)
     {
-        var cell = AllCells.FirstOrDefault(c => c.Cards.Any(x => x.Id == id));
-        Select(cell?.Cards.First(x => x.Id == id));
-        if (cell != null && IsMatrix)
+        var cells = AllCells.Where(c => c.Cards.Any(x => x.Id == id)).ToList();
+        Select(cells.FirstOrDefault()?.Cards.First(x => x.Id == id));
+        if (cells.Count > 0 && IsMatrix)
         {
-            // în tabelul mare celula poate fi în afara ferestrei — vizualizarea derulează până la ea
-            ScrollTarget = cell;
+            // în tabelul mare celula poate fi în afara ferestrei — vizualizarea derulează până la ea;
+            // o lecție pe serie are câte o celulă în fiecare coloană: dacă una se vede deja, tabelul rămâne pe loc
+            ScrollTargets = cells;
             ScrollRequested?.Invoke(this, EventArgs.Empty);
         }
     }
 
-    /// <summary>Celula de adus în fereastră în tabelul „Toate …" (lecția căutată dintr-o problemă sau din altă pagină).</summary>
-    public CellVM? ScrollTarget { get; private set; }
+    /// <summary>Celulele lecției de adus în fereastră în tabelul „Toate …" (după o mutare, o problemă din listă, altă pagină).</summary>
+    public IReadOnlyList<CellVM> ScrollTargets { get; private set; } = Array.Empty<CellVM>();
     public event EventHandler? ScrollRequested;
-    public void ClearScrollTarget() => ScrollTarget = null;
+    public void ClearScrollTarget() => ScrollTargets = Array.Empty<CellVM>();
 
     /// <summary>Deschide perspectiva potrivită și selectează lecția (ex. dintr-o problemă din listă).</summary>
     public void FocusLesson(Guid lessonId)

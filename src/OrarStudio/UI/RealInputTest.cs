@@ -233,7 +233,7 @@ public static class RealInputTest
     }
 
     /// <summary>Celula nu este lângă marginea tabelului (acolo tabelul se derulează singur în timpul tragerii).</summary>
-    private static bool AwayFromEdges(FrameworkElement fe)
+    internal static bool AwayFromEdges(FrameworkElement fe)
     {
         DependencyObject? d = fe;
         while (d != null && d is not System.Windows.Controls.ScrollViewer) d = VisualTreeHelper.GetParent(d);
@@ -246,7 +246,7 @@ public static class RealInputTest
     private static Point Center(FrameworkElement fe) => fe.PointToScreen(new Point(fe.ActualWidth / 2, fe.ActualHeight / 2));
 
     /// <summary>Elementul se vede și nu este acoperit: testul de lovire din centrul lui ajunge chiar la el.</summary>
-    private static bool Visible(Window win, FrameworkElement fe)
+    internal static bool Visible(Window win, FrameworkElement fe)
     {
         if (!fe.IsVisible || fe.ActualWidth < 8 || fe.ActualHeight < 8) return false;
         var p = fe.TranslatePoint(new Point(fe.ActualWidth / 2, fe.ActualHeight / 2), win);
@@ -263,7 +263,7 @@ public static class RealInputTest
     private static FrameworkElement? Find(DependencyObject root, Func<FrameworkElement, bool> predicate) =>
         Descendants(root).FirstOrDefault(predicate);
 
-    private static IEnumerable<FrameworkElement> Descendants(DependencyObject root)
+    internal static IEnumerable<FrameworkElement> Descendants(DependencyObject root)
     {
         var stack = new Stack<DependencyObject>();
         stack.Push(root);

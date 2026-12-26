@@ -69,7 +69,9 @@ dotnet publish src\OrarStudio -c Release -r win-x64 --self-contained -p:PublishS
 Opțiuni de linie de comandă: `OrarStudio.exe <fișier.orar>` deschide un proiect;
 `OrarStudio.exe <fișier.orar> --snapshot <dosar> [--import <fișier>]` (diagnostic) salvează capturi ale tuturor ecranelor,
 pe o copie a proiectului, și testează API-ul, ștergerea datelor și importul demo; cu `--dragtest` în loc de capturi face drag & drop
-cu mouse-ul real al sistemului (paletă → tabel, mutarea unei lecții, orarul unei grupe) și verifică lecțiile rezultate.
+cu mouse-ul real al sistemului (paletă → tabel, mutarea unei lecții, orarul unei grupe) și verifică lecțiile rezultate;
+cu `--demo [--ffmpeg <ffmpeg.exe>]` înregistrează videoclipul de prezentare (1920×1080, MP4 prin ffmpeg; fără ffmpeg — cadre PNG),
+direct din aplicație, fără să folosească mouse-ul sau ecranul utilizatorului.
 
 ---
 

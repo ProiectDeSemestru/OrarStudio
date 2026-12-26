@@ -100,10 +100,12 @@ public partial class App : Application
         MainWindow = window;
         window.Show();
 
-        _ = StartAsync(main, fresh, facultyData, snapshotDir, importSample, options.ContainsKey("--dragtest"));
+        options.TryGetValue("--ffmpeg", out var ffmpeg);
+        _ = StartAsync(main, fresh, facultyData, snapshotDir, importSample, options.ContainsKey("--dragtest"), options.ContainsKey("--demo"), ffmpeg);
     }
 
-    private static async Task StartAsync(MainViewModel main, bool fresh, bool facultyData, string? snapshotDir, string? importSample, bool dragTest)
+    private static async Task StartAsync(MainViewModel main, bool fresh, bool facultyData, string? snapshotDir, string? importSample,
+                                         bool dragTest, bool demo, string? ffmpeg)
     {
         if (facultyData)
         {
@@ -121,7 +123,10 @@ public partial class App : Application
             await AppServices.Api.StartAsync(settings.ApiPort, settings.ApiLan);
 
         // --snapshot <dosar> --dragtest: drag & drop cu mouse-ul real (în locul capturilor)
-        if (snapshotDir != null && dragTest)
+        // --snapshot <dosar> --demo [--ffmpeg <ffmpeg.exe>]: videoclipul de prezentare (tur al aplicației, cadre desenate de WPF)
+        if (snapshotDir != null && demo)
+            await DemoRecorder.RunAsync(main, snapshotDir, string.IsNullOrEmpty(ffmpeg) ? null : ffmpeg);
+        else if (snapshotDir != null && dragTest)
             await RealInputTest.RunAsync(main, snapshotDir);
         else if (snapshotDir != null)
             await SnapshotRunner.RunAsync(main, snapshotDir, importSample);

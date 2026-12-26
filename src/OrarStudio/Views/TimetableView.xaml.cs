@@ -46,16 +46,25 @@ public partial class TimetableView : UserControl
 
     private TimetableViewModel? Vm => DataContext as TimetableViewModel;
 
-    /// <summary>Derulează tabelul „Toate …" până la celula cerută (după ce tabelul are dimensiunile noi).</summary>
+    /// <summary>
+    /// Derulează tabelul „Toate …" până la lecția cerută (după ce tabelul are dimensiunile noi) — doar dacă nicio
+    /// celulă a ei nu se vede: lecția mutată într-o coloană vizibilă nu „sare" la prima coloană a seriei.
+    /// </summary>
     private void OnScrollRequested(object? sender, EventArgs e)
     {
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
         {
-            var cell = Vm?.ScrollTarget;
+            var targets = Vm?.ScrollTargets;
             var sv = MatrixScroll;
-            if (Vm == null || cell == null || sv == null || !Vm.IsMatrix || !IsLoaded) return;
+            if (Vm == null || targets == null || targets.Count == 0 || sv == null || !Vm.IsMatrix || !IsLoaded) return;
             Vm.ClearScrollTarget();
             double w = Vm.MatrixCellWidth, h = Vm.MatrixCellHeight;
+            double left = sv.HorizontalOffset, top = sv.VerticalOffset;
+            double right = left + sv.ViewportWidth, bottom = top + sv.ViewportHeight;
+            bool Visible(CellVM c) => c.Col * w >= left - 1 && (c.Col + 1) * w <= right + 1 && c.Row * h >= top - 1 && (c.Row + 1) * h <= bottom + 1;
+            if (targets.Any(Visible)) return;
+            double cx = (left + right) / 2, cy = (top + bottom) / 2;
+            var cell = targets.MinBy(c => Math.Abs((c.Col + 0.5) * w - cx) + 0.25 * Math.Abs((c.Row + 0.5) * h - cy))!;
             double x = cell.Col * w, y = cell.Row * h;
             if (x < sv.HorizontalOffset || x + w > sv.HorizontalOffset + sv.ViewportWidth)
                 sv.ScrollToHorizontalOffset(Math.Max(0, x - (sv.ViewportWidth - w) / 2));
@@ -207,7 +216,7 @@ public partial class TimetableView : UserControl
     /// este în afara ecranului), tabelul se derulează până la cea mai apropiată — utilizatorul vede imediat unde poate elibera.
     /// Lecțiile din tabel nu derulează: coloana lor se vede deja (și elementul tras rămâne pe loc).
     /// </summary>
-    private void RevealDropTargets(object payload)
+    internal void RevealDropTargets(object payload)
     {
         if (Vm == null || !Vm.IsMatrix || payload is LessonCardVM) return;
         var sv = MatrixScroll;
